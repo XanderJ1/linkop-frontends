@@ -1,0 +1,281 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+@custom-variant dark (&:where(.dark, .dark *):not(.lk-fixed-palette, .lk-fixed-palette *));
+
+/* The real palette. Utilities read the --color-lk-* names below, which dark mode re-points */
+:root {
+	--lk-white: #ffffff;
+	--lk-red-50: #fef2f3;
+	--lk-red-100: #fde3e5;
+	--lk-red-200: #fccbd0;
+	--lk-red-300: #f9a3ab;
+	--lk-red-400: #f46c7a;
+	--lk-red-500: #ea3d50;
+	--lk-red-600: #d61f35;
+	--lk-red-700: #b4162a;
+	--lk-red-800: #961628;
+	--lk-red-900: #7e1727;
+	--lk-red-950: #460710;
+	--lk-black-50: #f5f5f5;
+	--lk-black-100: #e5e5e5;
+	--lk-black-200: #d4d4d4;
+	--lk-black-300: #a3a3a3;
+	--lk-black-400: #737373;
+	--lk-black-500: #525252;
+	--lk-black-600: #404040;
+	--lk-black-700: #262626;
+	--lk-black-800: #171717;
+	--lk-black-900: #0f0f0f;
+	--lk-black-950: #0a0a0a;
+	--lk-page: #fffbfb;
+	/* Earlier page backgrounds, kept for comparison: black-50, #f8f8f8 */
+	/* The Minimal theme follows the app mode, even inside a fixed palette */
+	--lk-minimal-from: var(--lk-black-50);
+	--lk-minimal-to: var(--lk-black-100);
+}
+
+/* `static` keeps every color variable in the output; covers and the logo reference them directly */
+@theme static {
+	--color-lk-white: var(--lk-white);
+	--color-lk-red-50: var(--lk-red-50);
+	--color-lk-red-100: var(--lk-red-100);
+	--color-lk-red-200: var(--lk-red-200);
+	--color-lk-red-300: var(--lk-red-300);
+	--color-lk-red-400: var(--lk-red-400);
+	--color-lk-red-500: var(--lk-red-500);
+	--color-lk-red-600: var(--lk-red-600);
+	--color-lk-red-700: var(--lk-red-700);
+	--color-lk-red-800: var(--lk-red-800);
+	--color-lk-red-900: var(--lk-red-900);
+	--color-lk-red-950: var(--lk-red-950);
+	--color-lk-black-50: var(--lk-black-50);
+	--color-lk-black-100: var(--lk-black-100);
+	--color-lk-black-200: var(--lk-black-200);
+	--color-lk-black-300: var(--lk-black-300);
+	--color-lk-black-400: var(--lk-black-400);
+	--color-lk-black-500: var(--lk-black-500);
+	--color-lk-black-600: var(--lk-black-600);
+	--color-lk-black-700: var(--lk-black-700);
+	--color-lk-black-800: var(--lk-black-800);
+	--color-lk-black-900: var(--lk-black-900);
+	--color-lk-black-950: var(--lk-black-950);
+	--color-lk-page: var(--lk-page);
+}
+
+/* Dark mode flips the scales: lk-white becomes the surface, lk-black-900 the text */
+.dark {
+	color-scheme: dark;
+	--color-lk-white: #262626;
+	--color-lk-page: #161616;
+	--lk-minimal-from: #232323;
+	--lk-minimal-to: #2d2d2d;
+
+	--color-lk-black-50: #232323;
+	--color-lk-black-100: #2d2d2d;
+	--color-lk-black-200: #3a3a3a;
+	--color-lk-black-300: #636363;
+	--color-lk-black-400: #8c8c8c;
+	--color-lk-black-500: #a6a6a6;
+	--color-lk-black-600: #bfbfbf;
+	--color-lk-black-700: #d6d6d6;
+	--color-lk-black-800: #e6e6e6;
+	--color-lk-black-900: #f2f2f2;
+	--color-lk-black-950: #fafafa;
+
+	--color-lk-red-50: #221012;
+	--color-lk-red-100: #33141a;
+	--color-lk-red-200: #4d1a24;
+	--color-lk-red-300: #7a2433;
+	--color-lk-red-400: #a32b3c;
+	--color-lk-red-500: #c92f42;
+	--color-lk-red-600: #e5384c;
+	--color-lk-red-700: #ee5d6d;
+	--color-lk-red-800: #f48591;
+	--color-lk-red-900: #f9b3bb;
+	--color-lk-red-950: #fcd9dc;
+}
+
+/* Event themes draw with their real colors in dark mode too, and so does UI laid over them */
+.dark .lk-fixed-palette {
+	color-scheme: light;
+	color: var(--lk-black-900);
+	--color-lk-white: var(--lk-white);
+	--color-lk-red-50: var(--lk-red-50);
+	--color-lk-red-100: var(--lk-red-100);
+	--color-lk-red-200: var(--lk-red-200);
+	--color-lk-red-300: var(--lk-red-300);
+	--color-lk-red-400: var(--lk-red-400);
+	--color-lk-red-500: var(--lk-red-500);
+	--color-lk-red-600: var(--lk-red-600);
+	--color-lk-red-700: var(--lk-red-700);
+	--color-lk-red-800: var(--lk-red-800);
+	--color-lk-red-900: var(--lk-red-900);
+	--color-lk-red-950: var(--lk-red-950);
+	--color-lk-black-50: var(--lk-black-50);
+	--color-lk-black-100: var(--lk-black-100);
+	--color-lk-black-200: var(--lk-black-200);
+	--color-lk-black-300: var(--lk-black-300);
+	--color-lk-black-400: var(--lk-black-400);
+	--color-lk-black-500: var(--lk-black-500);
+	--color-lk-black-600: var(--lk-black-600);
+	--color-lk-black-700: var(--lk-black-700);
+	--color-lk-black-800: var(--lk-black-800);
+	--color-lk-black-900: var(--lk-black-900);
+	--color-lk-black-950: var(--lk-black-950);
+	--color-lk-page: var(--lk-page);
+}
+
+@theme {
+	/* --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif; */
+	--font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+	--font-display: var(--font-sans);
+	/* Dates, times and counts use mono numerals */
+	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+	/* Nothing in the UI goes heavier than semibold */
+	--font-weight-bold: 600;
+	--font-weight-extrabold: 600;
+
+	/* Softly rounded corners, not pill-shaped */
+	--radius-md: 0.5rem;
+	--radius-lg: 0.75rem;
+	--radius-xl: 0.75rem;
+	--radius-2xl: 0.75rem;
+	--radius-3xl: 1rem;
+	--radius-4xl: 1.25rem;
+
+	--shadow-card: 0 1px 2px #0000000a;
+	--shadow-card-hover: 0 4px 16px #00000014;
+
+	--animate-rise: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(14px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@layer base {
+	html,
+	body {
+		@apply bg-lk-page font-sans text-lk-black-900 antialiased;
+	}
+
+	h1,
+	h2,
+	h3 {
+		letter-spacing: -0.02em;
+	}
+
+	* {
+		@apply box-border;
+	}
+
+	::selection {
+		@apply bg-lk-red-600/20 text-lk-black-900;
+	}
+
+	::-webkit-scrollbar {
+		width: 5px;
+	}
+
+	::-webkit-scrollbar-track {
+		@apply bg-transparent;
+	}
+
+	::-webkit-scrollbar-thumb {
+		@apply rounded-full bg-lk-black-200;
+	}
+
+	:focus-visible {
+		@apply outline-2 outline-offset-2 outline-lk-red-600;
+	}
+}
+
+@layer components {
+	.lk-input {
+		@apply w-full rounded-md border border-lk-black-200 bg-lk-white px-3 py-2 text-sm text-lk-black-900 transition-colors placeholder:text-lk-black-300 focus:border-lk-black-900 focus:ring-0 focus:outline-none;
+	}
+
+	.lk-label {
+		@apply mb-1.5 block text-[13px] font-medium text-lk-black-500;
+	}
+
+	/* Flat surface: a hairline border instead of a shadow */
+	.lk-card {
+		@apply rounded-2xl border border-lk-black-100 bg-lk-white;
+	}
+
+	/* Dark mode: a faint light hairline, matching the other cards */
+	.dark .lk-card {
+		@apply border-lk-black-900/15;
+	}
+
+	/* Small uppercase label, e.g. "HOSTED BY" */
+	.lk-eyebrow {
+		@apply text-[11px] font-medium tracking-[0.08em] text-lk-black-400 uppercase;
+	}
+
+	.lk-section-title {
+		@apply flex items-center justify-between gap-2 border-b border-lk-black-100 pb-2 text-[11px] font-medium tracking-[0.08em] text-lk-black-400 uppercase;
+	}
+
+	/* Faded red tint behind the top of the page */
+	.lk-wash {
+		@apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-96;
+		background: linear-gradient(
+			180deg,
+			var(--color-lk-red-100) 0%,
+			var(--color-lk-red-50) 40%,
+			transparent 100%
+		);
+	}
+
+	/* Dark mode: a shorter, fainter glow */
+	.dark .lk-wash {
+		@apply h-56 opacity-60;
+	}
+}
+/* Light/dark switch: the browser crossfades the old look into the new one (see theme.store) */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 450ms;
+	animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Toasts (svelte-sonner) */
+[data-sonner-toast] [data-close-button] {
+	position: absolute !important;
+	top: 8px !important;
+	right: 8px !important;
+	left: auto !important;
+	transform: none !important;
+	background: transparent !important;
+	border: none !important;
+	color: var(--color-lk-black-300) !important;
+}
+
+[data-sonner-toast][data-type='success'] [data-icon] {
+	color: var(--color-lk-black-900) !important;
+}
+
+[data-sonner-toast][data-type='error'] [data-icon] {
+	color: var(--color-lk-red-600) !important;
+}

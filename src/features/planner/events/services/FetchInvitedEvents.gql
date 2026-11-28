@@ -1,0 +1,35 @@
+query FetchInvitedEvents {
+	invitedEvents(first: 100, order: [{ eventDate: ASC }]) {
+		totalCount
+		nodes {
+			id
+			eventName
+			eventDescription
+			eventDate
+			eventEndDate
+			locationName
+			privacy
+			pictureUrl
+			category
+			creatorId
+			creator {
+				id
+				firstname
+				lastname
+				profilePictureUrl
+			}
+			guests {
+				id
+				status
+				userid
+				isSystemUser
+				user {
+					id
+					firstname
+					lastname
+					profilePictureUrl
+				}
+			}
+		}
+	}
+}

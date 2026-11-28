@@ -1,0 +1,15 @@
+query FetchEventReminders($eventId: UUID!, $userId: UUID!) {
+	reminders: myReminders(
+		userId: $userId
+		where: { eventContextId: { eq: $eventId }, alertTime: { any: true } }
+		first: 50
+		order: [{ createdAt: ASC }]
+	) {
+		nodes {
+			id
+			alertTime
+			isCompleted
+			createdAt
+		}
+	}
+}

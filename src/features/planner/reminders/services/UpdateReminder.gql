@@ -1,0 +1,7 @@
+mutation UpdateReminder($input: updateReminderInput!) {
+	updateReminder(input: $input) {
+		success
+		message
+		code
+	}
+}

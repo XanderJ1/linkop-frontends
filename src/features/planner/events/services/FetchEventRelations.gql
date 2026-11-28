@@ -1,0 +1,85 @@
+# List resolvers hydrate guests, host and location; eventById currently omits those relations.
+query FetchEventRelations($id: UUID!) {
+	hosting: myEvents(where: { id: { eq: $id } }, first: 1) {
+		nodes {
+			id
+			eventName
+			eventDescription
+			eventDate
+			eventEndDate
+			locationName
+			privacy
+			eventLocation {
+				id
+				latitude
+				longitude
+			}
+			pictureUrl
+			category
+			creatorId
+			creator {
+				id
+				firstname
+				lastname
+				email
+				profilePictureUrl
+			}
+			guests {
+				id
+				userid
+				isSystemUser
+				email
+				status
+				invitedAt
+				user {
+					id
+					firstname
+					lastname
+					email
+					profilePictureUrl
+				}
+			}
+		}
+	}
+	invited: invitedEvents(where: { id: { eq: $id } }, first: 1) {
+		nodes {
+			id
+			eventName
+			eventDescription
+			eventDate
+			eventEndDate
+			locationName
+			privacy
+			eventLocation {
+				id
+				latitude
+				longitude
+			}
+			pictureUrl
+			category
+			creatorId
+			creator {
+				id
+				firstname
+				lastname
+				email
+				profilePictureUrl
+			}
+			guests {
+				id
+				userid
+				isSystemUser
+				email
+				status
+				invitedAt
+				user {
+					id
+					firstname
+					lastname
+					email
+					profilePictureUrl
+				}
+			}
+		}
+	}
+}

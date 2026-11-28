@@ -1,0 +1,12 @@
+# Pass the email as typed and lowercased, since the match is exact
+query FindUserByEmail($emails: [String]!) {
+	fetchUsers(first: 1, where: { email: { in: $emails } }) {
+		nodes {
+			id
+			firstname
+			lastname
+			email
+			profilePictureUrl
+		}
+	}
+}

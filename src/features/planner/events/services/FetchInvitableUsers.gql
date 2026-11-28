@@ -1,0 +1,11 @@
+query FetchInvitableUsers {
+	fetchUsers(first: 200, order: [{ firstname: ASC }]) {
+		nodes {
+			id
+			firstname
+			lastname
+			email
+			profilePictureUrl
+		}
+	}
+}

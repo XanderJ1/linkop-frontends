@@ -1,0 +1,237 @@
+<script lang="ts">
+	import { HugeiconsIcon } from '@hugeicons/svelte';
+	import {
+		Download04Icon,
+		QrCodeIcon,
+		Share08Icon,
+		UserAdd01Icon,
+		UserGroupIcon
+	} from '@hugeicons/core-free-icons';
+	import ActionTile from './ActionTile.svelte';
+	import GuestStatusBadge from './GuestStatusBadge.svelte';
+	import { copyEventLink } from '../../services/share';
+	import {
+		guestEmail,
+		guestName,
+		type EventSummary,
+		type GuestSummary
+	} from '../../services/types';
+	import { SearchInput, UserAvatar } from '#lib';
+
+	interface Props {
+		event: EventSummary;
+		oninvite: () => void;
+	}
+
+	let { event, oninvite }: Props = $props();
+
+	type Filter = 'all' | 'going' | 'pending' | 'declined';
+	const matches: Record<Filter, (g: GuestSummary) => boolean> = {
+		all: () => true,
+		going: (g) => g.status === 'ACCEPTED',
+		pending: (g) => g.status === 'PENDING',
+		declined: (g) => g.status === 'DECLINED' || g.status === 'CANCELLED'
+	};
+
+	let filter = $state<Filter>('all');
+	let search = $state('');
+
+	const counts = $derived({
+		all: event.guests.length,
+		going: event.guests.filter(matches.going).length,
+		pending: event.guests.filter(matches.pending).length,
+		declined: event.guests.filter(matches.declined).length
+	});
+
+	const shown = $derived.by(() => {
+		const q = search.trim().toLowerCase();
+		return event.guests
+			.filter(matches[filter])
+			.filter((g) => !q || `${guestName(g)} ${guestEmail(g)}`.toLowerCase().includes(q));
+	});
+
+	const FILTERS: { id: Filter; label: string }[] = [
+		{ id: 'all', label: 'All' },
+		{ id: 'going', label: 'Going' },
+		{ id: 'pending', label: 'Invited' },
+		{ id: 'declined', label: 'Not going' }
+	];
+
+	const share = (n: number) => (counts.all ? (n / counts.all) * 100 : 0);
+
+	function exportCsv() {
+		const STATUS: Record<string, string> = {
+			ACCEPTED: 'Going',
+			PENDING: 'Invited',
+			DECLINED: 'Not going',
+			CANCELLED: 'Cancelled'
+		};
+		const cell = (v: string) => `"${v.replaceAll('"', '""')}"`;
+		const rows = [
+			['Name', 'Email', 'Status', 'Invited'],
+			...event.guests.map((g) => [
+				guestName(g),
+				guestEmail(g),
+				STATUS[g.status] ?? g.status,
+				g.invitedAt ? new Date(g.invitedAt).toLocaleString() : ''
+			])
+		];
+		const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], {
+			type: 'text/csv'
+		});
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = `${event.eventName.replace(/[^\w-]+/g, '-').toLowerCase()}-guests.csv`;
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
+</script>
+
+<div class="space-y-8">
+	<section class="space-y-4">
+		<div>
+			<p class="text-4xl font-semibold tracking-tight text-lk-black-900 tabular-nums">
+				{counts.going}
+				<span class="text-base font-medium text-lk-black-400">going</span>
+			</p>
+			<p class="mt-1 text-sm text-lk-black-400">
+				{counts.all}
+				{counts.all === 1 ? 'person' : 'people'} invited · {counts.pending} haven't replied · {counts.declined}
+				not going
+			</p>
+		</div>
+		<div
+			class="flex h-2.5 overflow-hidden rounded-full bg-lk-black-900/8"
+			role="img"
+			aria-label="{counts.going} going, {counts.pending} invited, {counts.declined} not going"
+		>
+			<div
+				class="bg-lk-red-600 transition-[width] duration-500"
+				style:width="{share(counts.going)}%"
+			></div>
+			<div
+				class="bg-lk-red-600/35 transition-[width] duration-500"
+				style:width="{share(counts.pending)}%"
+			></div>
+			<div
+				class="bg-lk-black-300 transition-[width] duration-500"
+				style:width="{share(counts.declined)}%"
+			></div>
+		</div>
+		<div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-lk-black-500">
+			<span class="flex items-center gap-1.5"
+				><span class="size-2 rounded-full bg-lk-red-600"></span>Going</span
+			>
+			<span class="flex items-center gap-1.5"
+				><span class="size-2 rounded-full bg-lk-red-600/35"></span>Invited</span
+			>
+			<span class="flex items-center gap-1.5"
+				><span class="size-2 rounded-full bg-lk-black-300"></span>Not going</span
+			>
+		</div>
+	</section>
+
+	<div class="grid gap-3 sm:grid-cols-3">
+		<ActionTile
+			icon={UserAdd01Icon}
+			label="Invite guests"
+			hint="Pick people to invite"
+			onclick={oninvite}
+		/>
+		<ActionTile
+			icon={Share08Icon}
+			label="Share link"
+			hint="Anyone with it can view"
+			onclick={() => copyEventLink(event.id)}
+		/>
+		<ActionTile
+			icon={QrCodeIcon}
+			label="Check in guests"
+			hint="Scan tickets at the door"
+			soon
+			onclick={() => {}}
+		/>
+	</div>
+
+	<section class="space-y-3">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h2 class="text-lg font-semibold text-lk-black-900">Guest list</h2>
+			<div class="flex items-center gap-2">
+				<SearchInput bind:value={search} placeholder="Search guests" />
+				<button
+					type="button"
+					onclick={exportCsv}
+					disabled={counts.all === 0}
+					title="Download the guest list as CSV"
+					aria-label="Download the guest list as CSV"
+					class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-lk-black-100 text-lk-black-500 transition-colors hover:bg-lk-black-50 hover:text-lk-black-900 disabled:cursor-default disabled:opacity-50 dark:border-lk-black-900/15"
+				>
+					<HugeiconsIcon icon={Download04Icon} size={16} color="currentColor" strokeWidth={2} />
+				</button>
+			</div>
+		</div>
+
+		<div class="flex flex-wrap gap-1.5">
+			{#each FILTERS as f (f.id)}
+				{@const active = filter === f.id}
+				<button
+					type="button"
+					onclick={() => (filter = f.id)}
+					aria-pressed={active}
+					class="cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors
+						{active
+						? 'border-lk-black-900 bg-lk-black-900 text-lk-white'
+						: 'border-lk-black-200 bg-lk-white text-lk-black-500 hover:border-lk-black-400 hover:text-lk-black-900'}"
+				>
+					{f.label}
+					<span class="ml-1 tabular-nums opacity-60">{counts[f.id]}</span>
+				</button>
+			{/each}
+		</div>
+
+		{#if counts.all === 0}
+			<div class="lk-card flex flex-col items-center gap-3 px-6 py-12 text-center">
+				<span
+					class="grid size-12 place-items-center rounded-full bg-lk-black-900/6 text-lk-black-400"
+				>
+					<HugeiconsIcon icon={UserGroupIcon} size={22} color="currentColor" strokeWidth={1.8} />
+				</span>
+				<div>
+					<p class="font-medium text-lk-black-900">No guests yet</p>
+					<p class="text-sm text-lk-black-400">Invite people or share the link to get started.</p>
+				</div>
+			</div>
+		{:else if shown.length === 0}
+			<p class="py-10 text-center text-sm text-lk-black-400">No guests match.</p>
+		{:else}
+			<ul class="lk-card divide-y divide-lk-black-100 overflow-hidden dark:divide-lk-black-900/15">
+				{#each shown as guest (guest.id)}
+					<li class="flex items-center gap-3 px-4 py-3">
+						<UserAvatar
+							firstName={guest.user?.firstname}
+							lastName={guest.user?.lastname}
+							photoUrl={guest.user?.profilePictureUrl}
+							size="sm"
+							tone="grey"
+						/>
+						<div class="min-w-0 flex-1">
+							<p class="truncate text-sm font-medium text-lk-black-900">{guestName(guest)}</p>
+							{#if guest.user && guestEmail(guest)}
+								<p class="truncate text-xs text-lk-black-400">{guestEmail(guest)}</p>
+							{/if}
+						</div>
+						{#if guest.invitedAt}
+							<span class="hidden shrink-0 text-xs text-lk-black-400 sm:block">
+								Invited {new Date(guest.invitedAt).toLocaleDateString('en-US', {
+									month: 'short',
+									day: 'numeric'
+								})}
+							</span>
+						{/if}
+						<GuestStatusBadge status={guest.status} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+</div>

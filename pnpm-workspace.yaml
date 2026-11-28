@@ -1,0 +1,6 @@
+onlyBuiltDependencies:
+  - esbuild
+ignoredBuiltDependencies:
+  - '@hugeicons/svelte'
+  - houdini-core
+  - houdini-svelte

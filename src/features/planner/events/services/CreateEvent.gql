@@ -1,0 +1,8 @@
+# The result doesn't include the new event's id
+mutation CreateEvent($input: CreateEventInput!) {
+	createEvent(input: $input) {
+		success
+		message
+		code
+	}
+}

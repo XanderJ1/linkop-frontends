@@ -1,0 +1,41 @@
+# One event by id for signed-in pages; the host check compares creatorId with the viewer
+# creator is left out: eventById returns it as null, which nulls the whole result
+query FetchEvent($id: UUID!) {
+	eventById(input: { id: $id }) {
+		success
+		message
+		code
+		result {
+			id
+			eventName
+			eventDescription
+			eventDate
+			eventEndDate
+			locationName
+			privacy
+			eventLocation {
+				id
+				latitude
+				longitude
+			}
+			pictureUrl
+			category
+			creatorId
+			guests {
+				id
+				userid
+				isSystemUser
+				email
+				status
+				invitedAt
+				user {
+					id
+					firstname
+					lastname
+					email
+					profilePictureUrl
+				}
+			}
+		}
+	}
+}

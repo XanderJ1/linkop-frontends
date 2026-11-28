@@ -1,0 +1,12 @@
+# The event's host, looked up separately until eventById returns creator
+query FetchUserById($id: UUID!) {
+	fetchUsers(first: 1, where: { id: { eq: $id } }) {
+		nodes {
+			id
+			firstname
+			lastname
+			email
+			profilePictureUrl
+		}
+	}
+}
