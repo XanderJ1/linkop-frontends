@@ -1,0 +1,7 @@
+mutation AcceptGuestEvent($input: AcceptGuestEventInput!) {
+	acceptGuestEvent(input: $input) {
+		success
+		message
+		code
+	}
+}

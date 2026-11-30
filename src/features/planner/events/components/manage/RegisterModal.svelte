@@ -24,11 +24,11 @@
 	const me = $derived(session.user);
 	const online = $derived(isVirtualLink(event.locationName));
 	const when = $derived(
-		`${new Date(event.eventDate).toLocaleDateString('en-US', {
+		`${new Date(event.eventStartDate).toLocaleDateString('en-US', {
 			weekday: 'short',
 			month: 'short',
 			day: 'numeric'
-		})} · ${formatTime(event.eventDate)}`
+		})} · ${formatTime(event.eventStartDate)}`
 	);
 
 	async function register() {

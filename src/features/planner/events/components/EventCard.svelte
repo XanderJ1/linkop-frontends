@@ -28,7 +28,7 @@
 >
 	<div class="min-w-0 flex-1">
 		<p class="text-sm text-lk-black-400">
-			{formatTime(event.eventDate)}
+			{formatTime(event.eventStartDate)}
 			{#if past}<span> · Ended</span>{/if}
 		</p>
 		<h3 class="mt-0.5 line-clamp-2 text-lg leading-snug font-medium text-lk-black-900">

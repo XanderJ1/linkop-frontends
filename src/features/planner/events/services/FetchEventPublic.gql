@@ -1,6 +1,5 @@
 # The same event for the public register/accept pages, sent without a token.
 # Guest emails are left out since anyone with the link can see this.
-# creator is left out: eventById returns it as null, which nulls the whole result
 query FetchEventPublic($id: UUID!) {
 	eventById(input: { id: $id }) {
 		success
@@ -10,8 +9,9 @@ query FetchEventPublic($id: UUID!) {
 			id
 			eventName
 			eventDescription
-			eventDate
+			eventStartDate
 			eventEndDate
+			calendarUrl
 			locationName
 			privacy
 			eventLocation {
@@ -22,6 +22,12 @@ query FetchEventPublic($id: UUID!) {
 			pictureUrl
 			category
 			creatorId
+			creator {
+				id
+				firstname
+				lastname
+				profilePictureUrl
+			}
 			guests {
 				id
 				userid

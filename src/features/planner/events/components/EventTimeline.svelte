@@ -24,7 +24,7 @@
 	const days = $derived.by(() => {
 		const groups: { key: string; label: string; weekday: string; events: typeof events }[] = [];
 		for (const event of events) {
-			const date = new Date(event.eventDate);
+			const date = new Date(event.eventStartDate);
 			const key = date.toDateString();
 			let group = groups.find((g) => g.key === key);
 			if (!group) {

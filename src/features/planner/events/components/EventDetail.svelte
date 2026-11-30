@@ -75,9 +75,9 @@
 					</p>
 					<div class="space-y-4 p-4">
 						{#if upcoming}
-							<Countdown to={event.eventDate} />
+							<Countdown to={event.eventStartDate} />
 						{:else}
-							<p class="text-sm text-lk-black-400">Wrapped {relativeWhen(event.eventDate)}</p>
+							<p class="text-sm text-lk-black-400">Wrapped {relativeWhen(event.eventStartDate)}</p>
 						{/if}
 						<a
 							href="/planner/events/{event.id}/manage"
@@ -112,7 +112,12 @@
 				</p>
 			</section>
 
-			<EventReminders eventId={event.id} eventDate={event.eventDate} isHost={false} {upcoming} />
+			<EventReminders
+				eventId={event.id}
+				eventStartDate={event.eventStartDate}
+				isHost={false}
+				{upcoming}
+			/>
 		</div>
 
 		<aside class="min-w-0 animate-rise space-y-6 [animation-delay:140ms]">

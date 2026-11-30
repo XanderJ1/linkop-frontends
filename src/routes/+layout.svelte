@@ -7,8 +7,17 @@
 	import '../app.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
+	import { page } from '$app/state';
+	import { initAuth } from '#stores/auth.store.svelte.js';
+	import { isGuestInvitationLink } from '../features/planner/events/services/guestInvitation';
 
 	let { children }: LayoutProps = $props();
+
+	// Email invitations need no Keycloak. Initialize it when the visitor later
+	// navigates into the app, where the usual authentication guards still apply.
+	$effect(() => {
+		if (!isGuestInvitationLink(page.url)) void initAuth();
+	});
 </script>
 
 <svelte:head>

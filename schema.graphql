@@ -193,14 +193,20 @@ type Query {
 type Mutation {
   createEvent(input: CreateEventInput!): CallResult!
   updateEvent(input: UpdateEventInput!): CallResult!
+  unInviteGuests(input: UnInviteGuestsInput!): CallResult!
+  removeGuests(input: RemoveGuestsInput!): CallResult!
   inviteGuest(input: InviteGuestInput!): CallResult!
   deleteEvent(input: DeleteEventInput!): CallResult!
   acceptEvent(input: AcceptEventInput!): CallResultOfString!
+  acceptGuestEvent(input: AcceptGuestEventInput!): CallResult!
+  sendUpdate(input: SendUpdateInput!): CallResult!
   createReminder(input: createReminderInput!): CallResult!
   updateReminder(input: updateReminderInput!): CallResult!
   deleteReminder(input: deleteReminderInput!): CallResult!
   updateName(input: UpdateNameInput!): String!
   foo: String!
+  addTemplate(input: AddTemplateInput!): CallResult!
+  updateTemplate(input: updateTemplateInput!): CallResult!
   register(input: RegisterInput!): CallResultOfString!
   updateProfile(input: UpdateProfileInput!): CallResult!
   deleteUser(input: DeleteUserInput!): CallResult!
@@ -215,13 +221,14 @@ input EventContextFilterInput {
   guests: ListFilterInputTypeOfGuestContextFilterInput
   eventName: StringOperationFilterInput
   eventDescription: StringOperationFilterInput
-  eventDate: DateTimeOperationFilterInput
+  eventStartDate: DateTimeOperationFilterInput
   eventEndDate: DateTimeOperationFilterInput
   capacity: IntOperationFilterInput
   eventLocation: EventLocationFilterInput
   eventLocationId: UuidOperationFilterInput
   locationName: StringOperationFilterInput
   pictureUrl: StringOperationFilterInput
+  calendarUrl: StringOperationFilterInput
   category: CategoryOperationFilterInput
   privacy: PrivacyOperationFilterInput
 }
@@ -232,13 +239,14 @@ input EventContextSortInput {
   creatorId: SortEnumType
   eventName: SortEnumType
   eventDescription: SortEnumType
-  eventDate: SortEnumType
+  eventStartDate: SortEnumType
   eventEndDate: SortEnumType
   capacity: SortEnumType
   eventLocation: EventLocationSortInput
   eventLocationId: SortEnumType
   locationName: SortEnumType
   pictureUrl: SortEnumType
+  calendarUrl: SortEnumType
   category: SortEnumType
   privacy: SortEnumType
 }
@@ -682,20 +690,6 @@ input FloatOperationFilterInput {
   nlte: Float
 }
 
-input updateReminderInput {
-  eventId: UUID!
-  title: String
-  description: String
-  alertTimes: [DateTime!]!
-}
-
-input createReminderInput {
-  eventId: UUID!
-  title: String!
-  description: String!
-  alertTimes: [DateTime!]!
-}
-
 input AcceptEventInput {
   eventId: UUID!
 }
@@ -717,11 +711,23 @@ input InviteGuestInput {
   guestListEmail: [String!]
 }
 
+input RemoveGuestsInput {
+  eventId: UUID!
+  guestId: UUID!
+}
+
+input UnInviteGuestsInput {
+  eventId: UUID!
+  guestListIds: [UUID!]!
+  guestListEmail: [String!]
+}
+
 input UpdateEventInput {
   eventId: UUID!
   name: String
   description: String
-  date: DateTime
+  startDate: DateTime
+  endDate: DateTime
   category: Category!
   imageUrl: String
   locationName: String
@@ -749,12 +755,50 @@ type CallResult {
   code: Int!
 }
 
+input AcceptGuestEventInput {
+  eventId: UUID!
+  token: String!
+}
+
+input SendUpdateInput {
+  eventId: UUID!
+  templateName: String!
+  message: String!
+}
+
+input createReminderInput {
+  eventId: UUID!
+  title: String!
+  description: String!
+  alertTimes: [DateTime!]!
+}
+
+input updateReminderInput {
+  eventId: UUID!
+  title: String
+  description: String
+  alertTimes: [DateTime!]!
+}
+
 input deleteReminderInput {
   reminderId: UUID!
 }
 
 input UpdateNameInput {
   newName: String!
+}
+
+input AddTemplateInput {
+  name: String!
+  content: String!
+  contract: [KeyValuePairOfStringAndStringInput!]!
+}
+
+input updateTemplateInput {
+  templateId: UUID!
+  name: String
+  content: String
+  contract: [KeyValuePairOfStringAndStringInput!]!
 }
 
 input RegisterInput {
@@ -825,13 +869,14 @@ type EventContext {
   guests: [GuestContext!]!
   eventName: String!
   eventDescription: String!
-  eventDate: DateTime!
+  eventStartDate: DateTime!
   eventEndDate: DateTime!
   capacity: Int!
   eventLocation: EventLocation
   eventLocationId: UUID
   locationName: String!
   pictureUrl: String!
+  calendarUrl: String!
   category: Category!
   privacy: Privacy!
 }
@@ -887,6 +932,11 @@ type EventLocation {
   id: UUID!
   latitude: Float!
   longitude: Float!
+}
+
+input KeyValuePairOfStringAndStringInput {
+  key: String!
+  value: String!
 }
 
 input eventLocationDtoInput {

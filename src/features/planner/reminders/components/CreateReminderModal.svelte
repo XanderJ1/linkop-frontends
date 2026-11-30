@@ -9,12 +9,12 @@
 	interface Props {
 		open: boolean;
 		eventId: string;
-		eventDate: string;
+		eventStartDate: string;
 		onclose: () => void;
 		onsaved?: () => void;
 	}
 
-	let { open, eventId, eventDate, onclose, onsaved }: Props = $props();
+	let { open, eventId, eventStartDate, onclose, onsaved }: Props = $props();
 
 	let title = $state('');
 	let description = $state('');
@@ -41,7 +41,7 @@
 	});
 
 	function addOffset(ms: number) {
-		const at = new Date(new Date(eventDate).getTime() - ms);
+		const at = new Date(new Date(eventStartDate).getTime() - ms);
 		if (at.getTime() < Date.now()) {
 			toast.error('That time has already passed');
 			return;
@@ -56,7 +56,7 @@
 			toast.error('Pick a time in the future');
 			return;
 		}
-		if (at.getTime() > new Date(eventDate).getTime()) {
+		if (at.getTime() > new Date(eventStartDate).getTime()) {
 			toast.error('Pick a time before the event starts');
 			return;
 		}
@@ -135,7 +135,7 @@
 					class="lk-input"
 					bind:value={customTime}
 					min={toDatetimeLocalValue(new Date())}
-					max={toDatetimeLocalValue(new Date(eventDate))}
+					max={toDatetimeLocalValue(new Date(eventStartDate))}
 					aria-label="Custom reminder time"
 				/>
 				<Button variant="soft" onclick={addCustom}>

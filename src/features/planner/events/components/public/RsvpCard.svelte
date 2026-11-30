@@ -79,9 +79,11 @@
 
 	<div class="space-y-4 p-4">
 		{#if !upcoming}
-			<p class="text-sm text-lk-black-500">This event wrapped {relativeWhen(event.eventDate)}.</p>
+			<p class="text-sm text-lk-black-500">
+				This event wrapped {relativeWhen(event.eventStartDate)}.
+			</p>
 		{:else if going}
-			<Countdown to={event.eventDate} />
+			<Countdown to={event.eventStartDate} />
 			<div class="grid gap-2 sm:grid-cols-2">
 				<a
 					href={googleCalendarUrl(event)}

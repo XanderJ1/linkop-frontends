@@ -100,7 +100,7 @@
 					name: event.eventName,
 					category: event.category as EventFormValues['category'],
 					description: event.eventDescription,
-					date: toDatetimeLocalValue(event.eventDate),
+					date: toDatetimeLocalValue(event.eventStartDate),
 					endDate: toDatetimeLocalValue(event.eventEndDate),
 					location: event.locationName,
 					imageUrl: event.pictureUrl,

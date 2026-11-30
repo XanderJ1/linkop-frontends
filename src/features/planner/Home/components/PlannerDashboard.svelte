@@ -42,13 +42,14 @@
 		[
 			...hosting.map((e) => ({ ...e, role: 'hosting' as const })),
 			...invited.map((e) => ({ ...e, role: 'invited' as const }))
-		].sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime())
+		].sort((a, b) => new Date(a.eventStartDate).getTime() - new Date(b.eventStartDate).getTime())
 	);
 	const upcoming = $derived(all.filter(isUpcoming));
 	const next = $derived(upcoming[0]);
 	// What a planner checks first: what's soon, what needs them, what they run, who hasn't answered
 	const stats = $derived({
-		thisWeek: upcoming.filter((e) => new Date(e.eventDate).getTime() - Date.now() < WEEK_MS).length,
+		thisWeek: upcoming.filter((e) => new Date(e.eventStartDate).getTime() - Date.now() < WEEK_MS)
+			.length,
 		needReply: invited.filter(
 			(e) =>
 				isUpcoming(e) &&

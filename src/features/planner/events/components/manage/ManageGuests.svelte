@@ -1,11 +1,15 @@
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
+	import { FetchGuestIdsStore, UninviteGuestsStore } from '$houdini';
+	import { removeGuestsFromEvent, uninviteGuestInput } from '../../services/guestRequests';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Download04Icon,
 		QrCodeIcon,
 		Share08Icon,
 		UserAdd01Icon,
-		UserGroupIcon
+		UserGroupIcon,
+		UserRemove01Icon
 	} from '@hugeicons/core-free-icons';
 	import ActionTile from './ActionTile.svelte';
 	import GuestStatusBadge from './GuestStatusBadge.svelte';
@@ -16,14 +20,70 @@
 		type EventSummary,
 		type GuestSummary
 	} from '../../services/types';
-	import { SearchInput, UserAvatar } from '#lib';
+	import { Button, Modal, SearchInput, UserAvatar, runMutation } from '#lib';
 
 	interface Props {
 		event: EventSummary;
 		oninvite: () => void;
+		onchange: () => Promise<void>;
 	}
 
-	let { event, oninvite }: Props = $props();
+	let { event, oninvite, onchange }: Props = $props();
+	const uninviteStore = new UninviteGuestsStore();
+	const guestIdsStore = new FetchGuestIdsStore();
+	let removalTargets = $state<GuestSummary[]>([]);
+	let selectedIds = $state<string[]>([]);
+	let selectionEventId = $state('');
+	let removing = $state(false);
+	const selectedGuests = $derived(
+		event.guests.filter(
+			(guest) => selectedIds.includes(guest.id) && uninviteGuestInput(event.id, guest)
+		)
+	);
+
+	$effect(() => {
+		if (event.id !== selectionEventId) {
+			selectionEventId = event.id;
+			selectedIds = [];
+			removalTargets = [];
+		}
+	});
+
+	async function removeGuests() {
+		if (!removalTargets.length || removing) return;
+		const eventId = event.id;
+		removing = true;
+		const outcome = await removeGuestsFromEvent(eventId, removalTargets, {
+			remove: (input) =>
+				runMutation(
+					() => uninviteStore.mutate({ input }),
+					(data) => data.unInviteGuests,
+					"Couldn't remove the selected guests"
+				),
+			remainingGuestIds: async () => {
+				const result = await guestIdsStore.fetch({
+					variables: { eventId },
+					policy: 'NetworkOnly'
+				});
+				const saved = result.data?.myEvents?.nodes?.[0];
+				if (result.errors?.length || !saved) throw new Error('Guest list could not be loaded');
+				return saved.guests.map((guest) => guest.id);
+			}
+		});
+		const removedIds = new Set(outcome.removedGuestIds ?? []);
+		selectedIds = selectedIds.filter((id) => !removedIds.has(id));
+		removalTargets = [];
+		if (!outcome.ok) {
+			toast.error(outcome.message);
+		} else {
+			toast.success(outcome.message);
+		}
+		try {
+			await onchange();
+		} finally {
+			removing = false;
+		}
+	}
 
 	type Filter = 'all' | 'going' | 'pending' | 'declined';
 	const matches: Record<Filter, (g: GuestSummary) => boolean> = {
@@ -49,6 +109,29 @@
 			.filter(matches[filter])
 			.filter((g) => !q || `${guestName(g)} ${guestEmail(g)}`.toLowerCase().includes(q));
 	});
+	const selectableShown = $derived(shown.filter((guest) => uninviteGuestInput(event.id, guest)));
+	const selectedShownCount = $derived(
+		selectableShown.filter((guest) => selectedIds.includes(guest.id)).length
+	);
+	const allShownSelected = $derived(
+		selectableShown.length > 0 && selectedShownCount === selectableShown.length
+	);
+	const hiddenSelectedCount = $derived(selectedGuests.length - selectedShownCount);
+
+	function toggleGuest(id: string) {
+		if (removing) return;
+		selectedIds = selectedIds.includes(id)
+			? selectedIds.filter((value) => value !== id)
+			: [...selectedIds, id];
+	}
+
+	function toggleShown() {
+		if (removing) return;
+		const shownIds = new Set(selectableShown.map((guest) => guest.id));
+		selectedIds = allShownSelected
+			? selectedIds.filter((id) => !shownIds.has(id))
+			: [...new Set([...selectedIds, ...shownIds])];
+	}
 
 	const FILTERS: { id: Filter; label: string }[] = [
 		{ id: 'all', label: 'All' },
@@ -189,6 +272,46 @@
 			{/each}
 		</div>
 
+		{#if selectableShown.length || selectedGuests.length}
+			<div
+				class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-lk-black-900/4 px-3 py-2"
+			>
+				<label class="flex min-h-11 items-center gap-2 text-sm text-lk-black-700">
+					<input
+						type="checkbox"
+						checked={allShownSelected}
+						indeterminate={selectedShownCount > 0 && !allShownSelected}
+						disabled={removing || !selectableShown.length}
+						onchange={toggleShown}
+						class="size-4 rounded border-lk-black-300 text-lk-red-600 focus:ring-lk-red-600"
+					/>
+					Select all shown
+				</label>
+				<div class="flex flex-wrap items-center gap-3">
+					<p role="status" class="text-xs text-lk-black-500">
+						{selectedGuests.length} selected{hiddenSelectedCount
+							? ` (${hiddenSelectedCount} outside this filter)`
+							: ''}
+					</p>
+					{#if selectedGuests.length}
+						<button
+							type="button"
+							disabled={removing}
+							onclick={() => (selectedIds = [])}
+							class="min-h-11 cursor-pointer text-xs font-medium text-lk-black-600 hover:text-lk-black-900 disabled:cursor-default disabled:opacity-50"
+							>Clear</button
+						>
+						<Button
+							variant="softdanger"
+							disabled={removing}
+							onclick={() => (removalTargets = [...selectedGuests])}
+							>Remove selected ({selectedGuests.length})</Button
+						>
+					{/if}
+				</div>
+			</div>
+		{/if}
+
 		{#if counts.all === 0}
 			<div class="lk-card flex flex-col items-center gap-3 px-6 py-12 text-center">
 				<span
@@ -206,7 +329,17 @@
 		{:else}
 			<ul class="lk-card divide-y divide-lk-black-100 overflow-hidden dark:divide-lk-black-900/15">
 				{#each shown as guest (guest.id)}
-					<li class="flex items-center gap-3 px-4 py-3">
+					<li class="flex items-center gap-2 px-4 py-3 sm:gap-3">
+						<label class="grid size-11 shrink-0 place-items-center">
+							<input
+								type="checkbox"
+								checked={selectedIds.includes(guest.id)}
+								disabled={removing || !uninviteGuestInput(event.id, guest)}
+								onchange={() => toggleGuest(guest.id)}
+								aria-label="Select {guestName(guest)}"
+								class="size-4 rounded border-lk-black-300 text-lk-red-600 focus:ring-lk-red-600"
+							/>
+						</label>
 						<UserAvatar
 							firstName={guest.user?.firstname}
 							lastName={guest.user?.lastname}
@@ -219,6 +352,7 @@
 							{#if guest.user && guestEmail(guest)}
 								<p class="truncate text-xs text-lk-black-400">{guestEmail(guest)}</p>
 							{/if}
+							<div class="mt-1 sm:hidden"><GuestStatusBadge status={guest.status} /></div>
 						</div>
 						{#if guest.invitedAt}
 							<span class="hidden shrink-0 text-xs text-lk-black-400 sm:block">
@@ -228,10 +362,57 @@
 								})}
 							</span>
 						{/if}
-						<GuestStatusBadge status={guest.status} />
+						<span class="hidden sm:inline-flex"><GuestStatusBadge status={guest.status} /></span>
+						<button
+							type="button"
+							disabled={removing || !uninviteGuestInput(event.id, guest)}
+							onclick={() => (removalTargets = [guest])}
+							aria-label="Remove {guestName(guest)}"
+							title="Remove guest"
+							class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-lk-black-400 transition-colors hover:bg-lk-red-600/10 hover:text-lk-red-600 disabled:cursor-default disabled:opacity-50"
+						>
+							<HugeiconsIcon
+								icon={UserRemove01Icon}
+								size={16}
+								color="currentColor"
+								strokeWidth={2}
+							/>
+						</button>
 					</li>
 				{/each}
 			</ul>
 		{/if}
 	</section>
 </div>
+
+<Modal
+	open={removalTargets.length > 0}
+	title={removalTargets.length === 1 ? 'Remove guest?' : `Remove ${removalTargets.length} guests?`}
+	size="sm"
+	onclose={() => {
+		if (!removing) removalTargets = [];
+	}}
+>
+	<p class="text-sm text-lk-black-500">
+		{removalTargets.length === 1
+			? 'This person will be removed from the guest list.'
+			: 'These people will be removed from the guest list.'}
+	</p>
+	<ul class="mt-3 max-h-48 space-y-1 overflow-y-auto text-sm text-lk-black-900">
+		{#each removalTargets as guest (guest.id)}
+			<li class="break-words">{guestName(guest)}</li>
+		{/each}
+	</ul>
+	{#snippet footer()}
+		<div class="flex w-full flex-wrap justify-end gap-2.5">
+			<Button variant="secondary" disabled={removing} onclick={() => (removalTargets = [])}
+				>Cancel</Button
+			>
+			<Button variant="danger" loading={removing} onclick={removeGuests}
+				>{removalTargets.length === 1
+					? 'Remove guest'
+					: `Remove ${removalTargets.length} guests`}</Button
+			>
+		</div>
+	{/snippet}
+</Modal>

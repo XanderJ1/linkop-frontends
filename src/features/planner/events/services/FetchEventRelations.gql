@@ -1,12 +1,13 @@
-# List resolvers hydrate guests, host and location; eventById currently omits those relations.
+# List projections hydrate nested guest profiles for the signed-in event pages.
 query FetchEventRelations($id: UUID!) {
 	hosting: myEvents(where: { id: { eq: $id } }, first: 1) {
 		nodes {
 			id
 			eventName
 			eventDescription
-			eventDate
+			eventStartDate
 			eventEndDate
+			calendarUrl
 			locationName
 			privacy
 			eventLocation {
@@ -46,8 +47,9 @@ query FetchEventRelations($id: UUID!) {
 			id
 			eventName
 			eventDescription
-			eventDate
+			eventStartDate
 			eventEndDate
+			calendarUrl
 			locationName
 			privacy
 			eventLocation {

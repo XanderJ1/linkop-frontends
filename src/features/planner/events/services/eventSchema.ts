@@ -32,12 +32,9 @@ export type EventFormErrors = Partial<Record<keyof z.infer<typeof eventSchema>, 
 
 export function validateEvent(
 	values: EventFormValues,
-	{ requireFuture = true, requirePin = true, validateEnd = true } = {}
+	{ requireFuture = true, requirePin = true } = {}
 ): EventFormErrors {
-	// Events can't change their end time after creation, so editing skips it
-	const result = (validateEnd ? eventSchema : eventSchema.omit({ endDate: true })).safeParse(
-		values
-	);
+	const result = eventSchema.safeParse(values);
 	const errors: EventFormErrors = {};
 	if (!result.success) {
 		for (const issue of result.error.issues) {
@@ -47,7 +44,7 @@ export function validateEvent(
 	} else if (requireFuture && new Date(result.data.date).getTime() < Date.now()) {
 		errors.date = 'Pick a time in the future';
 	}
-	if (validateEnd && result.success && new Date(values.endDate) <= new Date(values.date)) {
+	if (result.success && new Date(values.endDate) <= new Date(values.date)) {
 		errors.endDate = 'The event must end after it starts';
 	}
 	// The backend needs coordinates for "Nearby" search

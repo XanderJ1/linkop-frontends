@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { FindUserByEmailStore, InviteGuestStore } from '$houdini';
-	import { invitees } from '../../services/eventRequests';
+	import { inviteGuestInput, normalizeGuestEmail } from '../../services/eventRequests';
 	import { session } from '#stores/session.store.svelte.js';
 	import UserPicker from './UserPicker.svelte';
 	import { Modal, Button, runMutation } from '#lib';
@@ -27,10 +27,12 @@
 	let email = $state('');
 	let looking = $state(false);
 	let note = $state<string | null>(null);
+	let dialogSession = 0;
 	const emailInputId = $props.id();
 	const invitedEmails = $derived(currentGuestEmails.map((value) => value.trim().toLowerCase()));
 
 	$effect(() => {
+		dialogSession++;
 		if (open) {
 			selected = [];
 			addedByEmail = [];
@@ -39,22 +41,23 @@
 		}
 	});
 
-	// The backend only adds guests (it has no way to remove one) and rejects
-	// duplicates, so existing guests are locked and only new picks are sent.
+	// This dialog adds guests; existing guests are removed from the guest list.
+	// Lock existing guests so only new picks are sent to inviteGuest.
 	const newGuestIds = $derived(selected.filter((id) => !currentGuestIds.includes(id)));
 	const selectedEmails = $derived(addedByEmail.filter((guest) => selected.includes(guest.id)));
 
-	async function addEmail() {
-		if (looking || saving) return;
+	async function addEmail(): Promise<boolean> {
+		if (looking || saving) return false;
+		const attempt = dialogSession;
 		const typed = email.trim();
-		const normalized = typed.toLowerCase();
-		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) {
+		const normalized = normalizeGuestEmail(typed);
+		if (!normalized) {
 			note = 'Enter a full email address, like jamie@example.com';
-			return;
+			return false;
 		}
 		if (invitedEmails.includes(normalized)) {
 			note = 'This email is already invited.';
-			return;
+			return false;
 		}
 		looking = true;
 		note = null;
@@ -63,16 +66,21 @@
 				variables: { emails: [...new Set([typed, normalized])] },
 				policy: 'NetworkOnly'
 			});
+			if (!open || attempt !== dialogSession) return false;
 			if (result.errors?.length || !result.data?.fetchUsers) throw new Error('Email lookup failed');
 			const user = result.data.fetchUsers.nodes?.[0];
 			if (user?.id === hostId || normalized === session.user?.email.toLowerCase()) {
 				note = 'The host is already part of this event.';
-				return;
+				return false;
 			}
 			const id = user?.id ?? `email:${normalized}`;
-			if (currentGuestIds.includes(id) || selected.includes(id)) {
-				note = 'This guest is already invited or selected.';
-				return;
+			if (currentGuestIds.includes(id)) {
+				note = 'This guest is already invited.';
+				return false;
+			}
+			if (selected.includes(id)) {
+				email = '';
+				return true;
 			}
 			selected = [...selected, id];
 			addedByEmail = [
@@ -80,8 +88,10 @@
 				{ id, email: normalized }
 			];
 			email = '';
+			return true;
 		} catch {
-			note = "Couldn't look that email up. Try again.";
+			if (open && attempt === dialogSession) note = "Couldn't look that email up. Try again.";
+			return false;
 		} finally {
 			looking = false;
 		}
@@ -89,20 +99,19 @@
 
 	async function save() {
 		if (saving || looking) return;
-		if (email.trim()) {
-			note = 'Add the email address before sending your invites.';
-			return;
-		}
+		const attempt = dialogSession;
+		const invitationEventId = eventId;
+		if (email.trim() && !(await addEmail())) return;
+		if (!open || attempt !== dialogSession || invitationEventId !== eventId) return;
 		if (newGuestIds.length === 0) {
 			onclose();
 			return;
 		}
 		saving = true;
-		const guests = invitees(newGuestIds);
 		const outcome = await runMutation(
 			() =>
 				updateStore.mutate({
-					input: { eventId, guestListIds: guests.guestIds, guestListEmail: guests.guestListEmail }
+					input: inviteGuestInput(invitationEventId, newGuestIds)
 				}),
 			(d) => d.inviteGuest,
 			"Couldn't update the guest list"
@@ -120,12 +129,14 @@
 
 <Modal
 	{open}
-	{onclose}
+	onclose={() => {
+		if (!saving) onclose();
+	}}
 	title="Who's coming?"
-	description="Pick people or add an email. Guests can't be removed once they're invited."
+	description="Pick people or add an email to invite."
 >
 	{#if open}
-		<div class="space-y-4">
+		<fieldset disabled={saving} class="space-y-4">
 			<div class="space-y-2">
 				<label for={emailInputId} class="block text-sm font-medium text-lk-black-900"
 					>Invite by email</label
@@ -180,18 +191,22 @@
 				locked={currentGuestIds}
 				lockedEmails={invitedEmails}
 			/>
-		</div>
+		</fieldset>
 	{/if}
 
 	{#snippet footer()}
-		<Button variant="secondary" onclick={onclose}>Cancel</Button>
+		<Button variant="secondary" disabled={saving} onclick={onclose}>Cancel</Button>
 		<Button
 			variant="primary"
 			loading={saving}
-			disabled={looking || newGuestIds.length === 0}
+			disabled={looking || (newGuestIds.length === 0 && !email.trim())}
 			onclick={save}
 		>
-			{newGuestIds.length > 0 ? `Invite ${newGuestIds.length}` : 'Invite'}
+			{email.trim()
+				? 'Invite guests'
+				: newGuestIds.length > 0
+					? `Invite ${newGuestIds.length}`
+					: 'Invite'}
 		</Button>
 	{/snippet}
 </Modal>

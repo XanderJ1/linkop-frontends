@@ -10,14 +10,14 @@
 
 	interface Props {
 		eventId: string;
-		eventDate: string;
+		eventStartDate: string;
 		isHost: boolean;
 		upcoming: boolean;
 		/** Opens the schedule modal; bound so the page's action bar can open it too */
 		adding?: boolean;
 	}
 
-	let { eventId, eventDate, isHost, upcoming, adding = $bindable(false) }: Props = $props();
+	let { eventId, eventStartDate, isHost, upcoming, adding = $bindable(false) }: Props = $props();
 
 	const remindersStore = new FetchEventRemindersStore();
 	const deleteStore = new CancelReminderStore();
@@ -158,7 +158,7 @@
 	<CreateReminderModal
 		open={adding}
 		{eventId}
-		{eventDate}
+		{eventStartDate}
 		onclose={() => (adding = false)}
 		onsaved={load}
 	/>

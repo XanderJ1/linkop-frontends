@@ -2,7 +2,7 @@
 	export interface CalendarEvent {
 		id: string;
 		eventName: string;
-		eventDate: string;
+		eventStartDate: string;
 		locationName?: string;
 		category?: string;
 		role?: 'hosting' | 'invited';
@@ -86,8 +86,10 @@
 
 	const byDay = $derived.by(() => {
 		const map: Record<string, CalendarEvent[]> = {};
-		for (const e of [...filtered].sort((a, b) => a.eventDate.localeCompare(b.eventDate))) {
-			const key = new Date(e.eventDate).toDateString();
+		for (const e of [...filtered].sort((a, b) =>
+			a.eventStartDate.localeCompare(b.eventStartDate)
+		)) {
+			const key = new Date(e.eventStartDate).toDateString();
 			(map[key] ??= []).push(e);
 		}
 		return map;
@@ -131,7 +133,7 @@
 	}
 
 	const chipClass = (e: CalendarEvent) =>
-		new Date(e.eventDate) < new Date()
+		new Date(e.eventStartDate) < new Date()
 			? PAST_CHIP
 			: (CATEGORIES.find((c) => c.id === e.category)?.chip ?? CATEGORIES[3].chip);
 
@@ -154,7 +156,7 @@
 			e
 		)}"
 	>
-		<span class="shrink-0 font-mono opacity-75">{time(e.eventDate)}</span>
+		<span class="shrink-0 font-mono opacity-75">{time(e.eventStartDate)}</span>
 		<span class="truncate">{e.eventName}</span>
 	</a>
 {/snippet}
@@ -305,7 +307,7 @@
 									class="flex items-center gap-4 px-4 py-3.5 transition-colors hover:bg-lk-black-50"
 								>
 									<span class="w-12 shrink-0 font-mono text-sm text-lk-black-500">
-										{time(e.eventDate)}
+										{time(e.eventStartDate)}
 									</span>
 									<span class="h-8 w-1 shrink-0 rounded-full {chipClass(e)}"></span>
 									<span class="min-w-0 flex-1">

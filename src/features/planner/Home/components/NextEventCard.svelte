@@ -13,7 +13,7 @@
 
 	let { event }: Props = $props();
 
-	const date = $derived(new Date(event.eventDate));
+	const date = $derived(new Date(event.eventStartDate));
 	const going = $derived(goingCount(event));
 	const pending = $derived(event.guests.filter((g) => g.status === 'PENDING').length);
 	const people = $derived(guestPeople(event));
@@ -34,7 +34,7 @@
 		<p class="mt-1.5 text-sm text-lk-black-400">
 			{date.toLocaleDateString('en-US', { weekday: 'long' })}
 		</p>
-		<p class="mt-4 font-mono text-sm text-lk-black-900">{formatTime(event.eventDate)}</p>
+		<p class="mt-4 font-mono text-sm text-lk-black-900">{formatTime(event.eventStartDate)}</p>
 	</div>
 
 	<div
@@ -90,7 +90,7 @@
 					View event
 					<HugeiconsIcon icon={ArrowRight01Icon} size={14} color="currentColor" strokeWidth={2} />
 				</Button>
-				<Countdown to={event.eventDate} />
+				<Countdown to={event.eventStartDate} />
 			</div>
 		</div>
 

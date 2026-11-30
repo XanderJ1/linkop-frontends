@@ -1,0 +1,7 @@
+mutation UninviteGuests($input: UnInviteGuestsInput!) {
+	unInviteGuests(input: $input) {
+		success
+		message
+		code
+	}
+}

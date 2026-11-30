@@ -15,7 +15,7 @@
 
 	let { event, showHost = false, index = 0 }: Props = $props();
 
-	const date = $derived(new Date(event.eventDate));
+	const date = $derived(new Date(event.eventStartDate));
 	const past = $derived(!isUpcoming(event));
 	const going = $derived(goingCount(event));
 	const people = $derived(guestPeople(event));
@@ -30,7 +30,7 @@
 				: days === 1
 					? 'Tomorrow'
 					: date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
-		return `${day}, At ${formatTime(event.eventDate)}`;
+		return `${day}, At ${formatTime(event.eventStartDate)}`;
 	});
 </script>
 

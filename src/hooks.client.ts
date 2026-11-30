@@ -1,7 +1,9 @@
 import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
 import { initAuth } from '#stores/auth.store.svelte.js';
+import { isGuestInvitationLink } from './features/planner/events/services/guestInvitation';
 
 export const init: ClientInit = async () => {
+	if (isGuestInvitationLink(new URL(window.location.href))) return;
 	await initAuth();
 };
 

@@ -12,7 +12,7 @@
 
 	let { event }: Props = $props();
 
-	const date = $derived(new Date(event.eventDate));
+	const date = $derived(new Date(event.eventStartDate));
 	const month = $derived(date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase());
 	const online = $derived(isVirtualLink(event.locationName));
 	const place = $derived(splitLocation(event.locationName));
@@ -53,7 +53,7 @@
 			<div class="min-w-0">
 				<p class="font-medium text-lk-black-900">{longDate}</p>
 				<p class="text-sm text-lk-black-400">
-					{formatTime(event.eventDate)}{#if new Date(event.eventEndDate) > date}
+					{formatTime(event.eventStartDate)}{#if new Date(event.eventEndDate) > date}
 						– {date.toDateString() === new Date(event.eventEndDate).toDateString()
 							? formatTime(event.eventEndDate)
 							: new Date(event.eventEndDate).toLocaleString('en-US', {
@@ -62,7 +62,7 @@
 									hour: 'numeric',
 									minute: '2-digit'
 								})}{/if}
-					· {relativeWhen(event.eventDate)}
+					· {relativeWhen(event.eventStartDate)}
 				</p>
 			</div>
 		</div>

@@ -12,6 +12,7 @@
 	import { Modal, Button, UserAvatar } from '#lib';
 	import { session } from '#stores/session.store.svelte.js';
 	import type { PersonSummary } from '../../services/types';
+	import { normalizeGuestEmail } from '../../services/eventRequests';
 
 	interface Props {
 		value: string[];
@@ -22,6 +23,7 @@
 	let { value = $bindable(), dark = false }: Props = $props();
 
 	let open = $state(false);
+	let dialogSession = 0;
 	let picked = $state<string[]>([]);
 
 	// Shares the picker's cached list, so the row can show who's been picked
@@ -54,28 +56,31 @@
 	let email = $state('');
 	let looking = $state(false);
 	let note = $state<{ text: string; error: boolean } | null>(null);
-	const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-	async function addEmail() {
-		if (looking) return;
+	async function addEmail(): Promise<boolean> {
+		if (looking) return false;
+		const attempt = dialogSession;
 		const typed = email.trim();
-		if (!EMAIL.test(typed)) {
+		const normalized = normalizeGuestEmail(typed);
+		if (!normalized) {
 			note = { text: 'Enter a full email address, like jamie@example.com', error: true };
-			return;
+			return false;
 		}
 		looking = true;
 		note = null;
 		try {
 			const { data, errors } = await emailStore.fetch({
-				variables: { emails: [...new Set([typed, typed.toLowerCase()])] },
+				variables: { emails: [...new Set([typed, normalized])] },
 				policy: 'NetworkOnly'
 			});
+			if (!open || attempt !== dialogSession) return false;
 			if (errors?.length || !data?.fetchUsers) throw new Error('Email lookup failed');
 			const user = data?.fetchUsers?.nodes?.[0];
-			if (typed.toLowerCase() === session.user?.email.toLowerCase() || (user && user.id === me)) {
+			if (normalized === session.user?.email.toLowerCase() || (user && user.id === me)) {
 				note = { text: "That's you, you're already the host", error: true };
+				return false;
 			} else if (!user) {
-				const id = `email:${typed.toLowerCase()}`;
+				const id = `email:${normalized}`;
 				if (!picked.includes(id)) picked = [...picked, id];
 				note = { text: `Added ${typed}`, error: false };
 				email = '';
@@ -85,8 +90,11 @@
 				note = { text: `Added ${user.firstname} ${user.lastname}`, error: false };
 				email = '';
 			}
+			return true;
 		} catch {
-			note = { text: "Couldn't look that email up, try again", error: true };
+			if (open && attempt === dialogSession)
+				note = { text: "Couldn't look that email up, try again", error: true };
+			return false;
 		} finally {
 			looking = false;
 		}
@@ -95,14 +103,19 @@
 	const muted = $derived(dark ? 'text-lk-white/75' : 'text-lk-black-400 dark:text-lk-black-600');
 
 	function start() {
+		dialogSession++;
 		picked = [...value];
 		email = '';
 		note = null;
 		open = true;
 	}
 
-	function done() {
-		value = picked;
+	async function done() {
+		if (looking) return;
+		const attempt = dialogSession;
+		if (email.trim() && !(await addEmail())) return;
+		if (!open || attempt !== dialogSession) return;
+		value = [...picked];
 		open = false;
 	}
 </script>
@@ -164,6 +177,7 @@
 						</span>
 						<input
 							type="email"
+							disabled={looking}
 							bind:value={email}
 							oninput={() => (note = null)}
 							onkeydown={(e) => {
@@ -232,7 +246,7 @@
 
 	{#snippet footer()}
 		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-		<Button variant="primary" onclick={done}>
+		<Button variant="primary" loading={looking} onclick={done}>
 			{picked.length ? `Add ${picked.length}` : 'Done'}
 		</Button>
 	{/snippet}

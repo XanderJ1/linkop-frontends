@@ -54,6 +54,7 @@
 	let editOpen = $state(page.url.searchParams.has('edit'));
 	let guestsOpen = $state(false);
 	let addingReminder = $state(false);
+	let addingUpdate = $state(false);
 
 	$effect(() => {
 		detail.load(eventId);
@@ -77,6 +78,13 @@
 	function openTab(next: ManageTab) {
 		tab = next;
 		if (next === 'updates') addingReminder = true;
+		scrollTo({ top: 0, behavior: 'smooth' });
+	}
+
+	function openUpdate() {
+		tab = 'updates';
+		addingReminder = false;
+		addingUpdate = true;
 		scrollTo({ top: 0, behavior: 'smooth' });
 	}
 </script>
@@ -167,16 +175,21 @@
 						{remindersCount}
 						oninvite={() => (guestsOpen = true)}
 						onedit={() => (editOpen = true)}
+						onsendupdate={openUpdate}
 						ontab={openTab}
 					/>
 				{:else if tab === 'guests'}
-					<ManageGuests {event} oninvite={() => (guestsOpen = true)} />
+					<ManageGuests
+						{event}
+						oninvite={() => (guestsOpen = true)}
+						onchange={() => detail.load(eventId, { silent: true })}
+					/>
 				{:else if tab === 'updates'}
-					<ManageUpdates {event} bind:addingReminder />
+					<ManageUpdates {event} bind:addingReminder bind:addingUpdate />
 				{:else if tab === 'insights'}
 					<ManageInsights {event} />
 				{:else}
-					<ManageMore {event} onedit={() => (editOpen = true)} />
+					<ManageMore {event} onedit={() => (editOpen = true)} onguests={() => openTab('guests')} />
 				{/if}
 			</div>
 		{/key}

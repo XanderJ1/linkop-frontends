@@ -1,0 +1,10 @@
+query FetchGuestIds($eventId: UUID!) {
+	myEvents(where: { id: { eq: $eventId } }, first: 1) {
+		nodes {
+			id
+			guests {
+				id
+			}
+		}
+	}
+}

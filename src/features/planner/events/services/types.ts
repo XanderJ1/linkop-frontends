@@ -44,8 +44,9 @@ export interface EventSummary {
 	id: string;
 	eventName: string;
 	eventDescription: string;
-	eventDate: string;
+	eventStartDate: string;
 	eventEndDate: string;
+	calendarUrl: string;
 	locationName: string;
 	privacy?: EventPrivacy | string;
 	eventLocation?: GeoPoint | null;
@@ -76,8 +77,8 @@ export function mapsUrl(point: Pick<GeoPoint, 'latitude' | 'longitude'>) {
 	return `https://www.openstreetmap.org/?mlat=${point.latitude}&mlon=${point.longitude}#map=16/${point.latitude}/${point.longitude}`;
 }
 
-export function isUpcoming(event: Pick<EventSummary, 'eventDate'>) {
-	return new Date(event.eventDate).getTime() >= Date.now();
+export function isUpcoming(event: Pick<EventSummary, 'eventStartDate'>) {
+	return new Date(event.eventStartDate).getTime() >= Date.now();
 }
 
 export function goingCount(event: Pick<EventSummary, 'guests'>) {

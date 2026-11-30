@@ -20,9 +20,10 @@
 	interface Props {
 		event: EventSummary;
 		onedit: () => void;
+		onguests: () => void;
 	}
 
-	let { event, onedit }: Props = $props();
+	let { event, onedit, onguests }: Props = $props();
 
 	const isPrivate = $derived(event.privacy === 'PRIVATE');
 
@@ -73,8 +74,7 @@
 			hint: 'Ask guests a few things when they RSVP'
 		},
 		{ icon: QrCodeIcon, label: 'Check-in', hint: 'Scan guests in at the door' },
-		{ icon: UserMultiple02Icon, label: 'Co-hosts', hint: 'Run the event with others' },
-		{ icon: UserRemove01Icon, label: 'Remove guests', hint: 'Take someone off the list' }
+		{ icon: UserMultiple02Icon, label: 'Co-hosts', hint: 'Run the event with others' }
 	];
 </script>
 
@@ -82,6 +82,26 @@
 	<section class="space-y-3">
 		<h2 class="text-lg font-semibold text-lk-black-900">Event settings</h2>
 		<div class="lk-card divide-y divide-lk-black-100 overflow-hidden dark:divide-lk-black-900/15">
+			<div class="flex items-center gap-3 px-4 py-3.5">
+				<span class="text-lk-black-400"
+					><HugeiconsIcon
+						icon={UserRemove01Icon}
+						size={18}
+						color="currentColor"
+						strokeWidth={1.8}
+					/></span
+				>
+				<div class="min-w-0 flex-1">
+					<p class="text-sm font-medium text-lk-black-900">Remove guests</p>
+					<p class="text-xs text-lk-black-400">Manage your event's guest list</p>
+				</div>
+				<button
+					type="button"
+					onclick={onguests}
+					class="cursor-pointer rounded-full bg-lk-black-900/6 px-3.5 py-1.5 text-xs font-medium text-lk-black-900 transition-colors hover:bg-lk-black-900/10"
+					>Manage</button
+				>
+			</div>
 			<div class="flex items-center gap-3 px-4 py-3.5">
 				<span class="text-lk-black-400">
 					<HugeiconsIcon

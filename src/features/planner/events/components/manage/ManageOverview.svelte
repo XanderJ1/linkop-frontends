@@ -32,13 +32,14 @@
 		remindersCount: number;
 		oninvite: () => void;
 		onedit: () => void;
+		onsendupdate: () => void;
 		ontab: (tab: ManageTab) => void;
 	}
 
-	let { event, remindersCount, oninvite, onedit, ontab }: Props = $props();
+	let { event, remindersCount, oninvite, onedit, onsendupdate, ontab }: Props = $props();
 
 	const upcoming = $derived(isUpcoming(event));
-	const date = $derived(new Date(event.eventDate));
+	const date = $derived(new Date(event.eventStartDate));
 	const month = $derived(date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase());
 	const hasLocation = $derived(event.locationName.trim().length > 0);
 	const online = $derived(isVirtualLink(event.locationName));
@@ -76,8 +77,7 @@
 			icon={Megaphone01Icon}
 			label="Send an update"
 			hint="Message everyone invited"
-			soon
-			onclick={() => {}}
+			onclick={onsendupdate}
 		/>
 		<ActionTile
 			icon={Share08Icon}
@@ -137,8 +137,8 @@
 							{date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
 						</p>
 						<p class="text-sm text-lk-black-400">
-							{formatTime(event.eventDate)} – {formatTime(event.eventEndDate)} · {relativeWhen(
-								event.eventDate
+							{formatTime(event.eventStartDate)} – {formatTime(event.eventEndDate)} · {relativeWhen(
+								event.eventStartDate
 							)}
 						</p>
 					</div>
@@ -186,7 +186,7 @@
 			</div>
 
 			{#if upcoming}
-				<Countdown to={event.eventDate} />
+				<Countdown to={event.eventStartDate} />
 			{/if}
 
 			<div class="mt-auto grid grid-cols-2 gap-2">

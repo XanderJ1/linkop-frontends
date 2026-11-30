@@ -1,18 +1,35 @@
-import type { CreateEventInput, UpdateEventInput } from '$houdini/graphql/inputs';
+import type { CreateEventInput, InviteGuestInput, UpdateEventInput } from '$houdini/graphql/inputs';
 import type { EventFormValues, EventSummary } from './types.ts';
 
-/** The email field shares the existing guest selection UI with registered users. */
-export function invitees(selections: string[]) {
+export function normalizeGuestEmail(value: string): string | null {
+	const email = value.trim().toLowerCase();
+	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+/** Keep system IDs and external emails together without creating duplicate invitations. */
+export function invitees(selections: readonly string[]) {
+	const guestIds = new Set<string>();
+	const guestListEmail = new Set<string>();
+	for (const selection of selections) {
+		const value = selection.trim();
+		if (!value) continue;
+		if (value.startsWith('email:')) {
+			const email = normalizeGuestEmail(value.slice(6));
+			if (!email) throw new Error('Enter a valid email address for each guest.');
+			guestListEmail.add(email);
+		} else {
+			guestIds.add(value);
+		}
+	}
 	return {
-		guestIds: [...new Set(selections.filter((id) => !id.startsWith('email:')))],
-		guestListEmail: [
-			...new Set(
-				selections
-					.filter((id) => id.startsWith('email:'))
-					.map((id) => id.slice(6).trim().toLowerCase())
-			)
-		]
+		guestIds: [...guestIds],
+		guestListEmail: [...guestListEmail]
 	};
+}
+
+export function inviteGuestInput(eventId: string, selections: readonly string[]): InviteGuestInput {
+	const guests = invitees(selections);
+	return { eventId, guestListIds: guests.guestIds, guestListEmail: guests.guestListEmail };
 }
 
 export function createEventInput(values: EventFormValues): CreateEventInput {
@@ -46,7 +63,8 @@ export function updateEventInput(event: EventSummary, values: EventFormValues): 
 		eventId: event.id,
 		name: values.name.trim(),
 		description: values.description.trim(),
-		date: new Date(values.date).toISOString(),
+		startDate: new Date(values.date).toISOString(),
+		endDate: new Date(values.endDate).toISOString(),
 		locationName: values.location.trim(),
 		imageUrl: values.imageUrl,
 		privacy: values.privacy,

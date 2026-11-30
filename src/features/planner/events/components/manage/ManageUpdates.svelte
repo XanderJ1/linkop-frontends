@@ -7,6 +7,7 @@
 		Notification03Icon
 	} from '@hugeicons/core-free-icons';
 	import EventReminders from '../../../reminders/components/EventReminders.svelte';
+	import SendUpdateModal from './SendUpdateModal.svelte';
 	import { isUpcoming, type EventSummary } from '../../services/types';
 	import { UserAvatar } from '#lib';
 
@@ -14,24 +15,28 @@
 		event: EventSummary;
 		/** Opens the reminder scheduler; bound so the overview checklist can open it too */
 		addingReminder?: boolean;
+		addingUpdate?: boolean;
 	}
 
-	let { event, addingReminder = $bindable(false) }: Props = $props();
+	let {
+		event,
+		addingReminder = $bindable(false),
+		addingUpdate = $bindable(false)
+	}: Props = $props();
 
 	const CHANNELS = [
 		{ icon: Notification03Icon, label: 'In-app', ready: true },
-		{ icon: Mail01Icon, label: 'Email', ready: false },
+		{ icon: Mail01Icon, label: 'Email', ready: true },
 		{ icon: Message01Icon, label: 'SMS', ready: false }
 	];
 </script>
 
 <div class="space-y-8">
 	<section class="space-y-3">
-		<!-- Announcements are back once the backend restores createNotification -->
 		<button
 			type="button"
-			disabled
-			class="lk-card flex w-full items-center gap-3 px-4 py-3.5 text-left opacity-60"
+			onclick={() => (addingUpdate = true)}
+			class="lk-card flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition-colors hover:border-lk-black-300"
 		>
 			{#if event.creator}
 				<UserAvatar
@@ -42,10 +47,6 @@
 				/>
 			{/if}
 			<span class="flex-1 text-lk-black-400">Send an update to your guests…</span>
-			<span
-				class="rounded-full bg-lk-black-900/6 px-1.5 py-px text-[10px] font-medium text-lk-black-500"
-				>Soon</span
-			>
 			<span class="grid size-9 place-items-center rounded-full bg-lk-red-600/10 text-lk-red-600">
 				<HugeiconsIcon icon={Megaphone01Icon} size={17} color="currentColor" strokeWidth={1.8} />
 			</span>
@@ -76,9 +77,11 @@
 
 	<EventReminders
 		eventId={event.id}
-		eventDate={event.eventDate}
+		eventStartDate={event.eventStartDate}
 		isHost
 		upcoming={isUpcoming(event)}
 		bind:adding={addingReminder}
 	/>
 </div>
+
+<SendUpdateModal {event} open={addingUpdate} onclose={() => (addingUpdate = false)} />

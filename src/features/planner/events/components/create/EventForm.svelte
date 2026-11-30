@@ -179,8 +179,7 @@
 		errors = validateEvent(values, {
 			requireFuture: mode === 'create',
 			// A pin is optional: online events and names like "Jamie's house" can go without one
-			requirePin: false,
-			validateEnd: mode === 'create'
+			requirePin: false
 		});
 		if (Object.keys(errors).length) return;
 		submitting = true;
@@ -483,7 +482,6 @@
 							label="End"
 							bind:value={values.endDate}
 							min={values.date || (mode === 'create' ? minDate : undefined)}
-							readonly={mode === 'edit'}
 							invalid={!!errors.endDate}
 							{dark}
 						/>
@@ -499,14 +497,6 @@
 			</div>
 			{#if errors.date || errors.endDate}
 				<p class="px-1 text-xs font-medium text-lk-red-600">{errors.date ?? errors.endDate}</p>
-			{:else if mode === 'edit'}
-				<p
-					class="px-1 text-xs {dark
-						? 'text-lk-white/85'
-						: 'text-lk-black-400 dark:text-lk-black-600'}"
-				>
-					The end time is set when the event is created.
-				</p>
 			{/if}
 
 			<LocationPicker

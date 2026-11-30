@@ -1,0 +1,7 @@
+mutation SendUpdate($input: SendUpdateInput!) {
+	sendUpdate(input: $input) {
+		success
+		message
+		code
+	}
+}

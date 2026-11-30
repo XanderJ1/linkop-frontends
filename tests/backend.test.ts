@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
-import { buildSchema, parse, validate } from 'graphql';
+import { buildSchema, coerceInputValue, isInputType, parse, validate } from 'graphql';
 import {
 	createEventInput,
+	inviteGuestInput,
 	invitees,
+	normalizeGuestEmail,
 	updateEventInput
 } from '../src/features/planner/events/services/eventRequests.ts';
 import { runMutation } from '../src/lib/helpers/mutation.ts';
@@ -12,6 +14,22 @@ import type {
 	EventFormValues,
 	EventSummary
 } from '../src/features/planner/events/services/types.ts';
+import { validateEvent } from '../src/features/planner/events/services/eventSchema.ts';
+import { googleCalendarUrl } from '../src/features/planner/events/services/calendar.ts';
+import {
+	MAX_UPDATE_LENGTH,
+	sendUpdateInput
+} from '../src/features/planner/events/services/updateRequests.ts';
+import {
+	guestAcceptanceOutcome,
+	isGuestInvitationLink,
+	readGuestInvitation
+} from '../src/features/planner/events/services/guestInvitation.ts';
+import {
+	removeGuestsFromEvent,
+	uninviteGuestInput,
+	uninviteGuestsInput
+} from '../src/features/planner/events/services/guestRequests.ts';
 import {
 	guestEmail,
 	guestName,
@@ -33,6 +51,109 @@ const values: EventFormValues = {
 	guestIds: ['guest-id', 'guest-id', 'email:Guest@Example.com', 'email:guest@example.com']
 };
 
+const invitationEventId = '550e8400-e29b-41d4-a716-446655440000';
+
+test('event updates use the backend template and preserve plain-text message content', () => {
+	const message = '  Venue changed.\nBring <water> & a jacket.  ';
+	assert.deepEqual(sendUpdateInput(invitationEventId, message), {
+		eventId: invitationEventId,
+		templateName: 'sendUpdateTemplate',
+		message: 'Venue changed.\nBring <water> & a jacket.'
+	});
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	const type = schema.getType('SendUpdateInput');
+	assert.ok(isInputType(type));
+	assert.deepEqual(
+		coerceInputValue(sendUpdateInput(invitationEventId, message), type),
+		sendUpdateInput(invitationEventId, message)
+	);
+});
+
+test('empty and oversized updates are rejected before sending', () => {
+	for (const message of ['', '  \n\t ', 'x'.repeat(MAX_UPDATE_LENGTH + 1)])
+		assert.throws(() => sendUpdateInput(invitationEventId, message));
+	assert.equal(
+		sendUpdateInput(invitationEventId, 'x'.repeat(MAX_UPDATE_LENGTH)).message.length,
+		MAX_UPDATE_LENGTH
+	);
+});
+
+test('email invitation URLs map the event path and opaque query token to GraphQL input', () => {
+	const token = 'opaque-token_123+/%2B=';
+	const url = new URL(`https://linkop.example/events/${invitationEventId}/accept`);
+	url.searchParams.set('token', token);
+	assert.equal(isGuestInvitationLink(url), true);
+	assert.deepEqual(readGuestInvitation(invitationEventId, url.searchParams), {
+		kind: 'guest',
+		input: { eventId: invitationEventId, token }
+	});
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	const type = schema.getType('AcceptGuestEventInput');
+	assert.ok(isInputType(type));
+	assert.deepEqual(coerceInputValue({ eventId: invitationEventId, token }, type), {
+		eventId: invitationEventId,
+		token
+	});
+});
+
+test('account invitations keep their existing flow while malformed token links never become account RSVPs', () => {
+	assert.deepEqual(readGuestInvitation(invitationEventId, new URLSearchParams()), {
+		kind: 'account'
+	});
+	for (const [id, query] of [
+		[invitationEventId, 'token='],
+		[invitationEventId, 'token=%20'],
+		[invitationEventId, 'token=one&token=two'],
+		['invalid-event', 'token=opaque']
+	]) {
+		const result = readGuestInvitation(id, new URLSearchParams(query));
+		assert.equal(result.kind, 'invalid');
+	}
+	assert.equal(
+		isGuestInvitationLink(new URL(`https://linkop.example/events/${invitationEventId}/accept`)),
+		false
+	);
+	assert.equal(isGuestInvitationLink(new URL('https://linkop.example/planner?token=other')), false);
+	assert.equal(
+		isGuestInvitationLink(
+			new URL(`https://linkop.example/events/${invitationEventId}/accept?token=`)
+		),
+		true
+	);
+});
+
+test('guest acceptance handles CallResult success, business errors and GraphQL errors', () => {
+	const calendar = 'https://calendar.google.com/calendar/r/eventedit?action=TEMPLATE';
+	assert.deepEqual(guestAcceptanceOutcome({ success: true, message: calendar }), {
+		ok: true,
+		message: "You're on the guest list. Your attendance is confirmed.",
+		calendarUrl: calendar
+	});
+	for (const payload of [
+		null,
+		undefined,
+		{ success: false, message: 'Invalid token: private-value' }
+	]) {
+		const result = guestAcceptanceOutcome(payload);
+		assert.equal(result.ok, false);
+		assert.equal(result.calendarUrl, null);
+		assert.equal(result.message.includes('private-value'), false);
+	}
+	assert.equal(guestAcceptanceOutcome({ success: true, message: calendar }, true).ok, false);
+	for (const message of [
+		null,
+		'Accepted',
+		'javascript:alert(1)',
+		'https://example.com/calendar',
+		'https://calendar.google.com.example.com/calendar/r/eventedit',
+		'https://user:secret@calendar.google.com/calendar/r/eventedit'
+	]) {
+		const result = guestAcceptanceOutcome({ success: true, message });
+		assert.equal(result.ok, true);
+		assert.equal(result.calendarUrl, null);
+	}
+});
+
 test('create request carries category, UTC dates, and both kinds of guest in one mutation', () => {
 	const input = createEventInput(values);
 	assert.equal(input.name, 'Team meetup');
@@ -51,6 +172,53 @@ test('create request carries category, UTC dates, and both kinds of guest in one
 		latitude: 0,
 		longitude: 0
 	});
+});
+
+test('creation and later invitations retain system users and external emails in their mutation variables', () => {
+	const selections = [
+		' system-user-1 ',
+		'email: External@Example.com ',
+		'system-user-2',
+		'email:external@example.com',
+		'system-user-1',
+		'email:second@example.com',
+		''
+	];
+	const created = createEventInput({ ...values, guestIds: selections });
+	const invited = inviteGuestInput('event-id', selections);
+	assert.deepEqual(created.guestIds, ['system-user-1', 'system-user-2']);
+	assert.deepEqual(invited.guestListIds, created.guestIds);
+	assert.deepEqual(created.guestListEmail, ['external@example.com', 'second@example.com']);
+	assert.deepEqual(invited.guestListEmail, created.guestListEmail);
+	for (const input of [created, invited]) {
+		assert.deepEqual(JSON.parse(JSON.stringify({ input })).input.guestListEmail, [
+			'external@example.com',
+			'second@example.com'
+		]);
+	}
+});
+
+test('email-only invitations send an empty system list; system-only invitations send an empty email list', () => {
+	assert.deepEqual(inviteGuestInput('event-id', ['email: external@example.com ']), {
+		eventId: 'event-id',
+		guestListIds: [],
+		guestListEmail: ['external@example.com']
+	});
+	assert.deepEqual(inviteGuestInput('event-id', ['user-id']), {
+		eventId: 'event-id',
+		guestListIds: ['user-id'],
+		guestListEmail: []
+	});
+	assert.equal(normalizeGuestEmail(' Mixed.Case@Example.com '), 'mixed.case@example.com');
+	assert.equal(normalizeGuestEmail('invalid'), null);
+	assert.throws(
+		() => createEventInput({ ...values, guestIds: ['email:invalid'] }),
+		/valid email address/
+	);
+	assert.throws(
+		() => inviteGuestInput('event-id', ['user-id', 'email:invalid']),
+		/valid email address/
+	);
 });
 
 test('email-only guests render and export without a linked user or user id', () => {
@@ -95,7 +263,182 @@ test('edit request preserves category and updates only a moved pin using the sav
 		updateEventInput(event, { ...values, latitude: 1, longitude: 2 }).eventLocation,
 		{ id: 'location-id', latitude: 1, longitude: 2 }
 	);
-	assert.equal('endDate' in updateEventInput(event, values), false);
+	const input = updateEventInput(event, values);
+	assert.equal(input.startDate, '2030-01-10T12:00:00.000Z');
+	assert.equal(input.endDate, '2030-01-10T13:00:00.000Z');
+	assert.equal('date' in input, false);
+});
+
+test('editing validates the end time, including when moving the start beyond the saved end', () => {
+	const options = { requireFuture: false, requirePin: false };
+	assert.deepEqual(validateEvent(values, options), {});
+	assert.equal(
+		validateEvent({ ...values, endDate: '' }, options).endDate,
+		'Pick an end date and time'
+	);
+	assert.equal(
+		validateEvent({ ...values, date: values.endDate }, options).endDate,
+		'The event must end after it starts'
+	);
+	assert.equal(
+		validateEvent({ ...values, date: '2030-01-10T14:00:00Z' }, options).endDate,
+		'The event must end after it starts'
+	);
+});
+
+const emailGuest = {
+	id: 'guest-row-id',
+	userid: null,
+	user: null,
+	email: 'Guest@Example.com',
+	isSystemUser: false,
+	status: 'PENDING'
+};
+
+test('uninviting maps user IDs and saved emails separately, never using the guest row ID', () => {
+	assert.deepEqual(uninviteGuestInput('event-id', { ...emailGuest, userid: 'user-id' }), {
+		eventId: 'event-id',
+		guestListIds: ['user-id'],
+		guestListEmail: []
+	});
+	assert.deepEqual(uninviteGuestInput('event-id', emailGuest), {
+		eventId: 'event-id',
+		guestListIds: [],
+		guestListEmail: ['Guest@Example.com']
+	});
+	assert.equal(uninviteGuestInput('event-id', { ...emailGuest, email: null }), null);
+});
+
+test('guest removal only reports success after a fresh guest list confirms removal', async () => {
+	const success = { ok: true, message: 'Saved' };
+	assert.equal(
+		(
+			await removeGuestsFromEvent('event-id', [emailGuest], {
+				remove: async () => success,
+				remainingGuestIds: async () => [emailGuest.id]
+			})
+		).ok,
+		false
+	);
+	assert.equal(
+		(
+			await removeGuestsFromEvent('event-id', [emailGuest], {
+				remove: async () => success,
+				remainingGuestIds: async () => ['another-guest']
+			})
+		).ok,
+		true
+	);
+	assert.equal(
+		(
+			await removeGuestsFromEvent('event-id', [emailGuest], {
+				remove: async () => success,
+				remainingGuestIds: async () => {
+					throw new Error('Offline');
+				}
+			})
+		).ok,
+		false
+	);
+	const failure = { ok: false, message: 'Not permitted' };
+	assert.deepEqual(
+		await removeGuestsFromEvent('event-id', [emailGuest], {
+			remove: async () => failure,
+			remainingGuestIds: async () => {
+				assert.fail('Do not reload after a rejected mutation');
+			}
+		}),
+		failure
+	);
+});
+
+test('bulk removal sends registered users and email guests together in one request', async () => {
+	const registered = { ...emailGuest, id: 'registered-row', userid: 'user-id', email: null };
+	const guests = [emailGuest, registered, emailGuest];
+	assert.deepEqual(uninviteGuestsInput('event-id', guests), {
+		eventId: 'event-id',
+		guestListIds: ['user-id'],
+		guestListEmail: ['Guest@Example.com']
+	});
+	let calls = 0;
+	const outcome = await removeGuestsFromEvent('event-id', guests, {
+		remove: async (input) => {
+			calls++;
+			assert.deepEqual(input, uninviteGuestsInput('event-id', guests));
+			return { ok: true, message: 'Saved' };
+		},
+		remainingGuestIds: async () => ['unselected-guest']
+	});
+	assert.equal(calls, 1);
+	assert.equal(outcome.ok, true);
+	assert.equal(outcome.message, '2 guests removed');
+	assert.deepEqual(outcome.removedGuestIds, [emailGuest.id, registered.id]);
+});
+
+test('partial bulk removal returns only confirmed removals', async () => {
+	const otherGuest = { ...emailGuest, id: 'other-row', email: 'other@example.com' };
+	const outcome = await removeGuestsFromEvent('event-id', [emailGuest, otherGuest], {
+		remove: async () => ({ ok: true, message: 'Saved' }),
+		remainingGuestIds: async () => [otherGuest.id, 'unselected-guest']
+	});
+	assert.equal(outcome.ok, false);
+	assert.deepEqual(outcome.removedGuestIds, [emailGuest.id]);
+	assert.match(outcome.message, /Removed 1 of 2/);
+});
+
+test('empty or incomplete bulk selections never send a partial deletion request', async () => {
+	for (const guests of [[], [emailGuest, { ...emailGuest, id: 'missing-details', email: null }]]) {
+		const outcome = await removeGuestsFromEvent('event-id', guests, {
+			remove: async () => {
+				assert.fail('Do not delete an incomplete selection');
+			},
+			remainingGuestIds: async () => {
+				assert.fail('Do not fetch after an invalid selection');
+			}
+		});
+		assert.equal(outcome.ok, false);
+	}
+});
+
+test('calendar links use renamed dates and replace stale server links after editing', () => {
+	const event = {
+		eventName: 'Meetup',
+		eventDescription: 'Team meetup',
+		locationName: 'Online',
+		eventStartDate: values.date,
+		eventEndDate: values.endDate
+	};
+	const generated = googleCalendarUrl(event);
+	assert.ok(generated);
+	assert.equal(new URL(generated).searchParams.get('dates'), '20300110T120000Z/20300110T130000Z');
+	const saved = `${generated}&ctz=UTC`;
+	assert.equal(googleCalendarUrl({ ...event, calendarUrl: saved }), saved);
+	const edited = googleCalendarUrl({
+		...event,
+		eventEndDate: '2030-01-10T15:00:00Z',
+		calendarUrl: saved
+	});
+	assert.ok(edited);
+	assert.equal(new URL(edited).searchParams.get('dates'), '20300110T120000Z/20300110T150000Z');
+	assert.equal(googleCalendarUrl({ ...event, calendarUrl: 'invalid' }), generated);
+	assert.equal(googleCalendarUrl({ ...event, eventStartDate: 'invalid' }), null);
+});
+
+test('mapped mutation inputs match the schema, including fields passed through variables', () => {
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	const event = { id: 'event-id' } as EventSummary;
+	for (const [name, input] of [
+		['CreateEventInput', createEventInput(values)],
+		['InviteGuestInput', inviteGuestInput(event.id, values.guestIds)],
+		['UpdateEventInput', updateEventInput(event, values)],
+		['UnInviteGuestsInput', uninviteGuestInput(event.id, emailGuest)]
+	] as const) {
+		const type = schema.getType(name);
+		assert.ok(isInputType(type));
+		const errors: string[] = [];
+		coerceInputValue(input, type, (_path, _value, error) => errors.push(error.message));
+		assert.deepEqual(errors, [], name);
+	}
 });
 
 test('mutations reject missing payloads, GraphQL failures, business failures, and transport failures', async () => {
