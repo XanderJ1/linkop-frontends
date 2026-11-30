@@ -10,6 +10,13 @@ import {
 	updateEventInput
 } from '../src/features/planner/events/services/eventRequests.ts';
 import { runMutation } from '../src/lib/helpers/mutation.ts';
+import {
+	addTemplateInput,
+	defaultTemplateVariable,
+	templatePlaceholders,
+	templatePreviewDocument,
+	type TemplateMappings
+} from '../src/features/planner/templates/services/templateRequests.ts';
 import type {
 	EventFormValues,
 	EventSummary
@@ -52,6 +59,59 @@ const values: EventFormValues = {
 };
 
 const invitationEventId = '550e8400-e29b-41d4-a716-446655440000';
+
+test('new email templates preserve HTML and serialize selected contract mappings for GraphQL', () => {
+	const content = '  <h1>{title}</h1>\n<p>{Message}</p><footer>{title}</footer>  ';
+	const mappings = { '{title}': 'Event.Name', '{unused}': 'Creator.Name' };
+	const input = addTemplateInput(' sendUpdateTemplate ', content, mappings);
+	assert.deepEqual(input, {
+		name: 'sendUpdateTemplate',
+		content,
+		contract: [
+			{ key: '{title}', value: 'Event.Name' },
+			{ key: '{Message}', value: 'Notification.Message' }
+		]
+	});
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	const type = schema.getType('AddTemplateInput');
+	assert.ok(isInputType(type));
+	assert.deepEqual(coerceInputValue(input, type), input);
+});
+
+test('template contracts respect backend placeholder syntax, casing, and explicit selections', () => {
+	assert.deepEqual(templatePlaceholders('{Event.Name} {title} {Event.Name} {Title} {bad-name}'), [
+		'{Event.Name}',
+		'{title}',
+		'{Title}'
+	]);
+	assert.equal(defaultTemplateVariable('{Event.Name}'), 'Event.Name');
+	assert.equal(defaultTemplateVariable('{EventUrl}'), 'Event.AcceptUrl');
+	assert.equal(defaultTemplateVariable('{InviteGuestsUrl}'), 'Event.ManageUrl');
+	assert.equal(defaultTemplateVariable('{eventname}'), '');
+	assert.deepEqual(addTemplateInput('custom', '<p>Static content</p>', {}).contract, []);
+	assert.deepEqual(
+		addTemplateInput('custom', '{EventName}', { '{EventName}': 'Creator.Name' }).contract,
+		[{ key: '{EventName}', value: 'Creator.Name' }]
+	);
+	for (const mappings of [{}, { '{unknown}': '' }, { '{unknown}': 'Share.FacebookUrl' }])
+		assert.throws(() => addTemplateInput('custom', '{unknown}', mappings as TemplateMappings));
+	assert.throws(() => addTemplateInput('custom', '{EventName}', { '{EventName}': '' }));
+	assert.throws(() => addTemplateInput('  ', '<p>Hello</p>', {}));
+	assert.throws(() => addTemplateInput('custom', ' \n\t ', {}));
+});
+
+test('email previews use sample values, HTML-encode replacements, and restrict pasted content', () => {
+	const content = '<h1>{title}</h1><a href="{VenueMapUrl}">Directions</a>{unknown}';
+	const preview = templatePreviewDocument(content, { '{title}': 'Event.Name' });
+	assert.ok(preview.startsWith('<meta http-equiv="Content-Security-Policy"'));
+	assert.ok(preview.includes("script-src 'none'"));
+	assert.ok(preview.includes("form-action 'none'"));
+	assert.ok(preview.includes("base-uri 'none'"));
+	assert.ok(preview.includes('<h1>Community meetup</h1>'));
+	assert.ok(preview.includes('?api=1&amp;query=Riverside%20Studio'));
+	assert.ok(!preview.includes('{unknown}'));
+	assert.equal(content, '<h1>{title}</h1><a href="{VenueMapUrl}">Directions</a>{unknown}');
+});
 
 test('event updates use the backend template and preserve plain-text message content', () => {
 	const message = '  Venue changed.\nBring <water> & a jacket.  ';

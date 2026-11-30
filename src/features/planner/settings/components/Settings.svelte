@@ -14,6 +14,17 @@
 
 	<section class="lk-card flex flex-wrap items-center justify-between gap-4 p-6">
 		<div>
+			<h2 class="text-lg font-bold">Email templates</h2>
+			<p class="mt-0.5 text-sm text-lk-black-400">
+				Add HTML templates for invitations and event updates, with a preview and placeholder
+				mappings.
+			</p>
+		</div>
+		<Button variant="secondary" href="/planner/templates">Add template</Button>
+	</section>
+
+	<section class="lk-card flex flex-wrap items-center justify-between gap-4 p-6">
+		<div>
 			<h2 class="text-lg font-bold">Password & security</h2>
 			<p class="mt-0.5 text-sm text-lk-black-400">
 				Your sign-in is managed by your LinkOp account. Change your password or phone number there.

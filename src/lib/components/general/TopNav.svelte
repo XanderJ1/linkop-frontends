@@ -100,7 +100,7 @@
 
 			<!-- From lg the labels line up with the current page's centered column (see contentWidthRem); links have 12px padding -->
 			<nav
-				class="relative flex h-full items-center gap-1 md:gap-1 lg:absolute lg:inset-y-0 lg:left-[max(5rem,calc(50%-var(--content-half)-0.75rem))] lg:transition-[left] lg:duration-500 lg:ease-[cubic-bezier(0.22,1,0.36,1)]"
+				class="relative flex h-full min-w-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto lg:absolute lg:inset-y-0 lg:left-[max(5rem,calc(50%-var(--content-half)-0.75rem))] lg:overflow-visible lg:transition-[left] lg:duration-500 lg:ease-[cubic-bezier(0.22,1,0.36,1)] [&::-webkit-scrollbar]:hidden"
 				style:--content-half="{contentWidthRem(page.url.pathname) / 2}rem"
 				aria-label="Main"
 			>
@@ -113,7 +113,7 @@
 						title={item.label}
 						aria-label={item.label}
 						aria-current={active ? 'page' : undefined}
-						class="flex h-full items-center px-2 text-sm font-medium transition-colors duration-200 md:px-3
+						class="flex h-full shrink-0 items-center px-2 text-sm font-medium whitespace-nowrap transition-colors duration-200 md:px-3
 							{pageTone.dark
 							? active
 								? 'text-lk-white'

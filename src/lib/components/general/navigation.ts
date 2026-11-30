@@ -4,6 +4,7 @@ import {
 	Calendar03Icon,
 	Ticket01Icon,
 	Radar01Icon,
+	MailEdit01Icon,
 	UserMultiple02Icon
 } from '@hugeicons/core-free-icons';
 
@@ -17,7 +18,8 @@ export const plannerNav: NavItem[] = [
 	{ label: 'Home', href: '/planner', icon: Home01Icon },
 	{ label: 'Events', href: '/planner/events', icon: Calendar03Icon },
 	{ label: 'Invites', href: '/planner/invites', icon: Ticket01Icon },
-	{ label: 'Nearby', href: '/planner/nearby', icon: Radar01Icon }
+	{ label: 'Nearby', href: '/planner/nearby', icon: Radar01Icon },
+	{ label: 'Templates', href: '/planner/templates', icon: MailEdit01Icon }
 ];
 
 export const adminNav: NavItem[] = [{ label: 'People', href: '/admin', icon: UserMultiple02Icon }];

@@ -1,0 +1,7 @@
+mutation AddTemplate($input: AddTemplateInput!) {
+	addTemplate(input: $input) {
+		success
+		message
+		code
+	}
+}
