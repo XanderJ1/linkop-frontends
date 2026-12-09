@@ -1,12 +1,23 @@
-import { AddTemplateStore } from '$houdini';
+import { AddTemplateStore, FetchTemplatesStore } from '$houdini';
 import { runMutation } from '#lib/helpers/mutation.js';
-import { addTemplateInput, type TemplateMappings } from './templateRequests';
+import type { TemplateMappings } from './templateRequests';
+import { createTemplate } from './createTemplate';
 
 export async function addTemplate(name: string, content: string, mappings: TemplateMappings) {
 	const store = new AddTemplateStore();
-	return runMutation(
-		() => store.mutate({ input: addTemplateInput(name, content, mappings) }),
-		(data) => data.addTemplate,
-		"Couldn't save your template. Your content is still here so you can try again."
-	);
+	const templates = new FetchTemplatesStore();
+	return createTemplate(name, content, mappings, {
+		list: async () => {
+			const result = await templates.fetch({ policy: 'NetworkOnly' });
+			if (result.errors?.length || !result.data?.fetchTemplates)
+				throw new Error('Template names could not be checked');
+			return result.data.fetchTemplates;
+		},
+		create: (input) =>
+			runMutation(
+				() => store.mutate({ input }),
+				(data) => data.addTemplate,
+				"Couldn't save your template. Your content is still here so you can try again."
+			)
+	});
 }

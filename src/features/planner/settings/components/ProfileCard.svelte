@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { UpdateProfileStore } from '$houdini';
-
-	import { session, resetSession, syncSession } from '#stores/session.store.svelte.js';
+	import { session } from '#stores/session.store.svelte.js';
+	import { saveProfileChanges } from '#stores/saveProfile.js';
 	import { profile } from '#stores/profile.store.svelte.js';
-	import { Button, UserAvatar, runMutation } from '#lib';
-
-	const updateStore = new UpdateProfileStore();
+	import { Button, UserAvatar } from '#lib';
 
 	let firstName = $state(session.user?.firstname ?? '');
 	let lastName = $state(session.user?.lastname ?? '');
@@ -21,31 +18,31 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
+		if (saving || !session.user) return;
 		if (!firstName.trim() || !lastName.trim()) {
 			toast.error('Fill in your first and last name');
 			return;
 		}
 		saving = true;
-		const outcome = await runMutation(
-			() =>
-				updateStore.mutate({
-					input: {
-						firstName: firstName.trim(),
-						lastName: lastName.trim(),
-						phoneNumber: phoneNumber.trim() || null
-					}
-				}),
-			(d) => d.updateProfile,
-			"Couldn't update your profile"
-		);
+		const subject = session.user.keycloakSub;
+		const outcome = await saveProfileChanges(subject, {
+			firstName: firstName.trim(),
+			lastName: lastName.trim(),
+			phoneNumber: phoneNumber.trim()
+		});
 		saving = false;
+		if (session.user?.keycloakSub !== subject) return;
 		if (!outcome.ok) {
 			toast.error(outcome.message);
 			return;
 		}
+		if (outcome.profile) {
+			session.user = outcome.profile;
+			firstName = outcome.profile.firstname;
+			lastName = outcome.profile.lastname;
+			phoneNumber = outcome.profile.phoneNumber ?? '';
+		}
 		toast.success('Profile updated');
-		resetSession();
-		await syncSession();
 	}
 </script>
 
@@ -70,11 +67,11 @@
 		<form class="mt-6 grid gap-4 sm:grid-cols-2" onsubmit={save}>
 			<div>
 				<label for="pf-first" class="lk-label">First name</label>
-				<input id="pf-first" class="lk-input" bind:value={firstName} />
+				<input id="pf-first" class="lk-input" bind:value={firstName} disabled={saving} />
 			</div>
 			<div>
 				<label for="pf-last" class="lk-label">Last name</label>
-				<input id="pf-last" class="lk-input" bind:value={lastName} />
+				<input id="pf-last" class="lk-input" bind:value={lastName} disabled={saving} />
 			</div>
 			<div class="sm:col-span-2">
 				<label for="pf-phone" class="lk-label">Phone number</label>
@@ -85,6 +82,7 @@
 					class="lk-input"
 					placeholder="+1 555 010 2030"
 					bind:value={phoneNumber}
+					disabled={saving}
 				/>
 				<p class="mt-1 text-xs text-lk-black-400">
 					Your email comes from your login and is changed in your account settings.

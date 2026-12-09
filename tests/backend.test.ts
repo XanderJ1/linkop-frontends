@@ -10,9 +10,12 @@ import {
 	updateEventInput
 } from '../src/features/planner/events/services/eventRequests.ts';
 import { runMutation } from '../src/lib/helpers/mutation.ts';
+import { createTemplate } from '../src/features/planner/templates/services/createTemplate.ts';
+import { saveVerifiedProfile } from '../src/stores/profileRequests.ts';
 import {
 	addTemplateInput,
 	defaultTemplateVariable,
+	savedTemplateMappings,
 	templatePlaceholders,
 	templatePreviewDocument,
 	type TemplateMappings
@@ -33,6 +36,7 @@ import {
 	readGuestInvitation
 } from '../src/features/planner/events/services/guestInvitation.ts';
 import {
+	removeGuestInput,
 	removeGuestsFromEvent,
 	uninviteGuestInput,
 	uninviteGuestsInput
@@ -43,6 +47,208 @@ import {
 	guestPeople,
 	goingCount
 } from '../src/features/planner/events/services/types.ts';
+import {
+	notificationDate,
+	notificationItems,
+	notificationSender,
+	type UserNotification
+} from '../src/features/planner/notifications/services/notifications.ts';
+
+test('template creation rejects exact duplicate names and never writes after a failed name check', async () => {
+	const create = async () => {
+		assert.fail('Do not create a duplicate or unchecked template');
+	};
+	const duplicate = await createTemplate(
+		' sendUpdateTemplate ',
+		'<p>Hi</p>',
+		{},
+		{
+			list: async () => [{ name: 'sendUpdateTemplate' }],
+			create
+		}
+	);
+	assert.equal(duplicate.ok, false);
+	assert.match(duplicate.message, /already exists/);
+	const offline = await createTemplate(
+		'newTemplate',
+		'<p>Hi</p>',
+		{},
+		{
+			list: async () => {
+				throw new Error('Offline');
+			},
+			create
+		}
+	);
+	assert.equal(offline.ok, false);
+	assert.match(offline.message, /check existing template names/);
+	const invalid = await createTemplate(
+		' ',
+		'<p>Hi</p>',
+		{},
+		{
+			list: async () => {
+				assert.fail('Validate before querying');
+			},
+			create
+		}
+	);
+	assert.equal(invalid.ok, false);
+});
+
+test('template name checks follow backend casing and pass the original HTML to creation', async () => {
+	const content = ' <p>Hello</p>\n';
+	const outcome = await createTemplate(
+		' CustomTemplate ',
+		content,
+		{},
+		{
+			list: async () => [{ name: 'customTemplate' }],
+			create: async (input) => {
+				assert.deepEqual(input, { name: 'CustomTemplate', content, contract: [] });
+				return { ok: false, message: 'Not authorized' };
+			}
+		}
+	);
+	assert.deepEqual(outcome, { ok: false, message: 'Not authorized' });
+});
+
+test('profile updates require a fresh read that matches the requested fields and account', async () => {
+	const profile = {
+		keycloakSub: 'my-account',
+		firstname: 'Alex',
+		lastname: 'Morgan',
+		phoneNumber: '123',
+		profilePictureUrl: null
+	};
+	const success = async () => ({ ok: true, message: 'Updated successfully' });
+	const notSaved = await saveVerifiedProfile(
+		'my-account',
+		{ firstName: 'Sam' },
+		{
+			update: success,
+			read: async () => profile
+		}
+	);
+	assert.equal(notSaved.ok, false);
+	assert.match(notSaved.message, /server did not save/);
+	const wrongAccount = await saveVerifiedProfile(
+		'someone-else',
+		{ firstName: 'Alex' },
+		{
+			update: success,
+			read: async () => profile
+		}
+	);
+	assert.equal(wrongAccount.ok, false);
+	const cleared = await saveVerifiedProfile(
+		'my-account',
+		{ phoneNumber: '' },
+		{
+			update: success,
+			read: async () => ({ ...profile, phoneNumber: null })
+		}
+	);
+	assert.equal(cleared.ok, true);
+	assert.equal(cleared.profile?.phoneNumber, null);
+	const saved = await saveVerifiedProfile(
+		'my-account',
+		{ firstName: 'Sam', phoneNumber: '' },
+		{
+			update: success,
+			read: async () => ({ ...profile, firstname: 'Sam', phoneNumber: '' })
+		}
+	);
+	assert.equal(saved.ok, true);
+	assert.equal(saved.profile?.firstname, 'Sam');
+	const unchangedPhoto = await saveVerifiedProfile(
+		'my-account',
+		{ profilePictureUrl: 'https://example.com/new.jpg' },
+		{
+			update: success,
+			read: async () => profile
+		}
+	);
+	assert.equal(unchangedPhoto.ok, false);
+});
+
+test('profile update failures stop verification and unavailable readback never reports success', async () => {
+	const rejected = await saveVerifiedProfile(
+		'me',
+		{ firstName: 'Sam' },
+		{
+			update: async () => ({ ok: false, message: 'Not permitted' }),
+			read: async () => {
+				assert.fail('Do not verify a rejected update');
+			}
+		}
+	);
+	assert.deepEqual(rejected, { ok: false, message: 'Not permitted' });
+	for (const read of [
+		async () => null,
+		async () => {
+			throw new Error('Offline');
+		}
+	]) {
+		const result = await saveVerifiedProfile(
+			'me',
+			{ firstName: 'Sam' },
+			{
+				update: async () => ({ ok: true, message: 'Saved' }),
+				read
+			}
+		);
+		assert.equal(result.ok, false);
+	}
+});
+
+test('the notification inbox scopes cached rows to the signed-in recipient and sorts newest first', () => {
+	const row = (id: string, recipientId: string, createdAt: string): UserNotification => ({
+		id,
+		recipientId,
+		notificationId: `notification-${id}`,
+		createdAt,
+		updatedAt: createdAt,
+		notification: {
+			id: `notification-${id}`,
+			title: 'Meetup',
+			message: 'Bring water.\nSee you soon!',
+			creatorId: 'host',
+			creator: { id: 'host', firstname: 'Alex', lastname: 'Morgan' }
+		}
+	});
+	const rows = [
+		row('older', 'me', '2030-01-01T12:00:00Z'),
+		row('another-recipient', 'someone-else', '2030-01-04T12:00:00Z'),
+		row('invalid-date', 'me', 'invalid'),
+		row('newer', 'me', '2030-01-02T12:00:00Z')
+	];
+	assert.deepEqual(
+		notificationItems(rows, 'me').map(({ id }) => id),
+		['newer', 'older', 'invalid-date']
+	);
+	assert.deepEqual(notificationItems(rows, undefined), []);
+	assert.deepEqual(notificationItems(rows, 'signed-out-account'), []);
+	assert.equal(rows[0].id, 'older', 'Sorting must not mutate query/cache data');
+	assert.equal(notificationItems(rows, 'me', '  ALEX  ').length, 3);
+	assert.equal(notificationItems(rows, 'me', 'bring water').length, 3);
+	assert.equal(notificationItems(rows, 'me', 'missing text').length, 0);
+	assert.equal(notificationSender(rows[0]), 'Alex Morgan');
+	assert.equal(
+		notificationSender({ ...rows[0], notification: { ...rows[0].notification, creator: null } }),
+		'Event host'
+	);
+	assert.equal(notificationDate('invalid'), null);
+	assert.ok(notificationDate(rows[0].createdAt));
+});
+
+test('saved email previews do not suggest missing mappings that the backend would render blank', () => {
+	const content = '<h1>{EventName}</h1><p>{Message}</p><p>{Host}</p>';
+	const mappings = savedTemplateMappings(content, [{ key: '{Host}', value: 'Creator.Name' }]);
+	assert.deepEqual(mappings, { '{EventName}': '', '{Message}': '', '{Host}': 'Creator.Name' });
+	const preview = templatePreviewDocument(content, mappings);
+	assert.ok(preview.includes('<h1></h1><p></p><p>Alex Morgan</p>'));
+});
 
 const values: EventFormValues = {
 	name: ' Team meetup ',
@@ -354,6 +560,35 @@ const emailGuest = {
 	isSystemUser: false,
 	status: 'PENDING'
 };
+
+test('individual guest removal uses the saved guest row ID and verifies only that row', async () => {
+	const guest = { ...emailGuest, userid: 'registered-user-id' };
+	assert.deepEqual(removeGuestInput('event-id', guest), { eventId: 'event-id', guestId: guest.id });
+	assert.equal(removeGuestInput('event-id', { ...guest, id: '' }), null);
+	const outcome = await removeGuestsFromEvent('event-id', [guest], {
+		remove: async () => {
+			assert.fail('Individual removal must use the dedicated endpoint');
+		},
+		removeOne: async (input) => {
+			assert.deepEqual(input, { eventId: 'event-id', guestId: guest.id });
+			return { ok: true, message: 'Guest deleted successfully' };
+		},
+		remainingGuestIds: async () => ['another-row-for-the-same-user']
+	});
+	assert.equal(outcome.ok, true);
+	assert.deepEqual(outcome.removedGuestIds, [guest.id]);
+	const failed = await removeGuestsFromEvent('event-id', [guest], {
+		remove: async () => {
+			assert.fail('Do not use the bulk endpoint');
+		},
+		removeOne: async () => ({ ok: false, message: 'Not permitted' }),
+		remainingGuestIds: async () => {
+			assert.fail('Do not verify a rejected deletion');
+		}
+	});
+	assert.equal(failed.ok, false);
+	assert.equal(failed.message, 'Not permitted');
+});
 
 test('uninviting maps user IDs and saved emails separately, never using the guest row ID', () => {
 	assert.deepEqual(uninviteGuestInput('event-id', { ...emailGuest, userid: 'user-id' }), {

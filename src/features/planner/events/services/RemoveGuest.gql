@@ -1,0 +1,7 @@
+mutation RemoveGuest($input: RemoveGuestsInput!) {
+	removeGuests(input: $input) {
+		success
+		message
+		code
+	}
+}

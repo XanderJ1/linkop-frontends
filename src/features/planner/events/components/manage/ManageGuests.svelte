@@ -1,7 +1,11 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import { FetchGuestIdsStore, UninviteGuestsStore } from '$houdini';
-	import { removeGuestsFromEvent, uninviteGuestInput } from '../../services/guestRequests';
+	import { FetchGuestIdsStore, RemoveGuestStore, UninviteGuestsStore } from '$houdini';
+	import {
+		removeGuestInput,
+		removeGuestsFromEvent,
+		uninviteGuestInput
+	} from '../../services/guestRequests';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import {
 		Download04Icon,
@@ -30,6 +34,7 @@
 
 	let { event, oninvite, onchange }: Props = $props();
 	const uninviteStore = new UninviteGuestsStore();
+	const removeStore = new RemoveGuestStore();
 	const guestIdsStore = new FetchGuestIdsStore();
 	let removalTargets = $state<GuestSummary[]>([]);
 	let selectedIds = $state<string[]>([]);
@@ -54,6 +59,12 @@
 		const eventId = event.id;
 		removing = true;
 		const outcome = await removeGuestsFromEvent(eventId, removalTargets, {
+			removeOne: (input) =>
+				runMutation(
+					() => removeStore.mutate({ input }),
+					(data) => data.removeGuests,
+					"Couldn't remove this guest"
+				),
 			remove: (input) =>
 				runMutation(
 					() => uninviteStore.mutate({ input }),
@@ -365,7 +376,7 @@
 						<span class="hidden sm:inline-flex"><GuestStatusBadge status={guest.status} /></span>
 						<button
 							type="button"
-							disabled={removing || !uninviteGuestInput(event.id, guest)}
+							disabled={removing || !removeGuestInput(event.id, guest)}
 							onclick={() => (removalTargets = [guest])}
 							aria-label="Remove {guestName(guest)}"
 							title="Remove guest"

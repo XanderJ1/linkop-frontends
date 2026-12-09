@@ -1,0 +1,21 @@
+query FetchUserNotifications {
+	fetchUserNotifications {
+		id
+		recipientId
+		notificationId
+		createdAt
+		updatedAt
+		notification {
+			id
+			title
+			message
+			creatorId
+			creator {
+				id
+				firstname
+				lastname
+				profilePictureUrl
+			}
+		}
+	}
+}

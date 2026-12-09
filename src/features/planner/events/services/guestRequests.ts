@@ -1,4 +1,4 @@
-import type { UnInviteGuestsInput } from '$houdini/graphql/inputs';
+import type { RemoveGuestsInput, UnInviteGuestsInput } from '$houdini/graphql/inputs';
 import type { GuestSummary } from './types.ts';
 
 export function uninviteGuestInput(
@@ -16,6 +16,10 @@ interface Outcome {
 	ok: boolean;
 	message: string;
 	removedGuestIds?: string[];
+}
+
+export function removeGuestInput(eventId: string, guest: GuestSummary): RemoveGuestsInput | null {
+	return eventId && guest.id ? { eventId, guestId: guest.id } : null;
 }
 
 export function uninviteGuestsInput(
@@ -37,14 +41,21 @@ export async function removeGuestsFromEvent(
 	guests: readonly GuestSummary[],
 	requests: {
 		remove: (input: UnInviteGuestsInput) => Promise<Outcome>;
+		removeOne?: (input: RemoveGuestsInput) => Promise<Outcome>;
 		remainingGuestIds: () => Promise<readonly string[]>;
 	}
 ): Promise<Outcome> {
 	const targets = [...new Map(guests.map((guest) => [guest.id, guest])).values()];
+	const single =
+		targets.length === 1 && requests.removeOne ? removeGuestInput(eventId, targets[0]) : null;
 	const input = uninviteGuestsInput(eventId, targets);
-	if (!input) return { ok: false, message: 'Select guests with available invitation details.' };
+	if (!single && !input)
+		return { ok: false, message: 'Select guests with available invitation details.' };
 	try {
-		const outcome = await requests.remove(input);
+		const outcome =
+			single && requests.removeOne
+				? await requests.removeOne(single)
+				: await requests.remove(input!);
 		if (!outcome.ok) return outcome;
 		const remainingIds = new Set(await requests.remainingGuestIds());
 		const removedGuestIds = targets

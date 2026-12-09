@@ -1,0 +1,12 @@
+query FetchTemplates {
+	fetchTemplates {
+		id
+		name
+		template
+		creatorId
+		contract {
+			key
+			value
+		}
+	}
+}

@@ -6,6 +6,8 @@ export { default as CreateEvent } from './events/components/CreateEvent.svelte';
 export { default as EventDetail } from './events/components/EventDetail.svelte';
 export { default as EventManage } from './events/components/EventManage.svelte';
 export { default as Settings } from './settings/components/Settings.svelte';
+export { default as Notifications } from './notifications/components/Notifications.svelte';
 export { default as AddEmailTemplate } from './templates/components/AddTemplate.svelte';
+export { default as EmailTemplates } from './templates/components/TemplateLibrary.svelte';
 export { default as PublicEvent } from './events/components/public/PublicEvent.svelte';
 export { default as GuestInvitation } from './events/components/public/GuestInvitation.svelte';

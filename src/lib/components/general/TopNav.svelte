@@ -2,7 +2,7 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { HugeiconsIcon } from '@hugeicons/svelte';
-	import { Add01Icon } from '@hugeicons/core-free-icons';
+	import { Add01Icon, Notification03Icon } from '@hugeicons/core-free-icons';
 	import Logo from './Logo.svelte';
 	import UserAvatar from './UserAvatar.svelte';
 	import UserMenu from './UserMenu.svelte';
@@ -150,6 +150,19 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-3">
+			<a
+				href="/planner/notifications"
+				aria-label="Notifications"
+				title="Notifications"
+				aria-current={page.url.pathname === '/planner/notifications' ? 'page' : undefined}
+				class="flex h-10 w-10 items-center justify-center rounded-full transition-colors {pageTone.dark
+					? 'text-lk-white/80 hover:bg-lk-white/15 hover:text-lk-white'
+					: page.url.pathname === '/planner/notifications'
+						? 'bg-lk-black-900/6 text-lk-red-600'
+						: 'text-lk-black-500 hover:bg-lk-black-900/6 hover:text-lk-black-900'}"
+			>
+				<HugeiconsIcon icon={Notification03Icon} size={21} strokeWidth={1.7} />
+			</a>
 			<a
 				href="/planner/events/create"
 				aria-label="Create event"

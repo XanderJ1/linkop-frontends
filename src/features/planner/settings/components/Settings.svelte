@@ -20,7 +20,7 @@
 				mappings.
 			</p>
 		</div>
-		<Button variant="secondary" href="/planner/templates">Add template</Button>
+		<Button variant="secondary" href="/planner/templates">View templates</Button>
 	</section>
 
 	<section class="lk-card flex flex-wrap items-center justify-between gap-4 p-6">

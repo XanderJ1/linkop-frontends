@@ -1,9 +1,6 @@
-import { UpdateProfileStore } from '$houdini';
 import { auth } from '#stores/auth.store.svelte.js';
-import { resetSession, session, syncSession } from '#stores/session.store.svelte.js';
-import { runMutation } from '#lib/helpers/mutation.js';
-
-const updateProfile = new UpdateProfileStore();
+import { session } from '#stores/session.store.svelte.js';
+import { saveProfileChanges } from './saveProfile';
 
 /**
  * The signed-in user's photo, in order of preference: one saved on their LinkOp
@@ -21,14 +18,10 @@ export const profile = {
 
 /** Saves a photo URL (e.g. from a Cloudinary upload) to the LinkOp profile. */
 export async function savePhoto(url: string) {
-	const outcome = await runMutation(
-		() => updateProfile.mutate({ input: { profilePictureUrl: url } }),
-		(d) => d.updateProfile,
-		"Couldn't update your photo"
-	);
-	if (outcome.ok) {
-		resetSession();
-		await syncSession();
-	}
+	const subject = session.user?.keycloakSub;
+	if (!subject) return { ok: false, message: 'Sign in before updating your photo.' };
+	const outcome = await saveProfileChanges(subject, { profilePictureUrl: url });
+	if (outcome.ok && outcome.profile && session.user?.keycloakSub === subject)
+		session.user = outcome.profile;
 	return outcome;
 }

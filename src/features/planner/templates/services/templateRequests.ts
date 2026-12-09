@@ -121,6 +121,17 @@ export function templateVariable(placeholder: string, mappings: TemplateMappings
 	return mappings[placeholder] ?? defaultTemplateVariable(placeholder);
 }
 
+export function savedTemplateMappings(
+	content: string,
+	contract: readonly { key: string; value: string }[]
+): TemplateMappings {
+	const saved = new Map(contract.map(({ key, value }) => [key, value]));
+	// Saved templates use only their explicit contract, unlike suggestions in the creation form.
+	return Object.fromEntries(
+		templatePlaceholders(content).map((key) => [key, saved.get(key) ?? ''])
+	);
+}
+
 export function templateErrors(name: string, content: string, mappings: TemplateMappings) {
 	return {
 		name: name.trim() ? null : 'Enter a template name.',

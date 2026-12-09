@@ -60,8 +60,8 @@
 
 <div class="space-y-6">
 	<div class="space-y-4">
-		<a href="/planner/settings" class="text-sm text-lk-black-500 hover:text-lk-black-900">
-			&larr; Settings
+		<a href="/planner/templates" class="text-sm text-lk-black-500 hover:text-lk-black-900">
+			&larr; Email templates
 		</a>
 		<PageHeader
 			title="Add an email template"

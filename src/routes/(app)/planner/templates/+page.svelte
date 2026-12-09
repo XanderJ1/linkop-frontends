@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { AddEmailTemplate } from '#features/planner';
+	import { EmailTemplates } from '#features/planner';
 </script>
 
-<svelte:head><title>Add email template · LinkOp</title></svelte:head>
+<svelte:head><title>Email templates · LinkOp</title></svelte:head>
 
 <div class="mx-auto max-w-205">
-	<AddEmailTemplate />
+	<EmailTemplates />
 </div>
