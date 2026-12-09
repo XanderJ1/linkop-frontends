@@ -1,0 +1,14 @@
+mutation UpdateTemplate(
+	$templateId: UUID!
+	$name: String!
+	$content: String!
+	$contract: [KeyValuePairOfStringAndStringInput!]!
+) {
+	updateTemplate(
+		input: { templateId: $templateId, name: $name, content: $content, contract: $contract }
+	) {
+		success
+		message
+		code
+	}
+}

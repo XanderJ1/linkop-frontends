@@ -225,7 +225,8 @@ type Mutation {
   updateName(input: UpdateNameInput!): String!
   foo: String!
   addTemplate(input: AddTemplateInput!): CallResult!
-  updateTemplate(input: updateTemplateInput!): CallResult!
+  updateTemplate(input: UpdateTemplateInput!): CallResult!
+  deleteTemplate(input: DeleteTemplateInput!): CallResult!
   register(input: RegisterInput!): CallResultOfString!
   updateProfile(input: UpdateProfileInput!): CallResult!
   deleteUser(input: DeleteUserInput!): CallResult!
@@ -859,11 +860,15 @@ input AddTemplateInput {
   contract: [KeyValuePairOfStringAndStringInput!]!
 }
 
-input updateTemplateInput {
+input UpdateTemplateInput {
   templateId: UUID!
   name: String
   content: String
   contract: [KeyValuePairOfStringAndStringInput!]!
+}
+
+input DeleteTemplateInput {
+  templateId: UUID!
 }
 
 input RegisterInput {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { buildSchema, coerceInputValue, extendSchema, isInputType, parse, validate } from 'graphql';
+import { buildSchema, coerceInputValue, isInputType, parse, validate } from 'graphql';
 import {
 	createEventInput,
 	inviteGuestInput,
@@ -28,12 +28,6 @@ import {
 	templateUpdateInput,
 	type SavedEmailTemplate
 } from '../src/features/planner/templates/services/templateManagement.ts';
-import {
-	TEMPLATE_CAPABILITIES,
-	UPDATE_TEMPLATE,
-	DELETE_TEMPLATE,
-	templateCapabilities
-} from '../src/features/planner/templates/services/templateMutationContract.ts';
 import { saveVerifiedProfile } from '../src/stores/profileRequests.ts';
 import {
 	addTemplateInput,
@@ -1330,34 +1324,19 @@ test('template deletion uses the saved row ID, checks ownership and verifies abs
 	assert.equal(stale.ok, false);
 });
 
-test('template actions follow deployed capabilities and inline update inputs match both input type casings', () => {
-	assert.deepEqual(templateCapabilities(['addTemplate', 'updateTemplate']), {
-		update: true,
-		delete: false
-	});
-	assert.deepEqual(templateCapabilities(['updateTemplate', 'deleteTemplate']), {
-		update: true,
-		delete: true
-	});
-	assert.deepEqual(templateCapabilities([]), { update: false, delete: false });
+test('template mutations use registered fields and accept either backend update input type casing', () => {
 	const source = readFileSync('schema.graphql', 'utf8');
 	for (const schema of [
 		buildSchema(source),
-		buildSchema(source.replaceAll('updateTemplateInput', 'UpdateTemplateInput'))
+		buildSchema(source.replaceAll('UpdateTemplateInput', 'updateTemplateInput'))
 	]) {
-		assert.deepEqual(validate(schema, parse(UPDATE_TEMPLATE)), []);
-		assert.deepEqual(validate(schema, parse(TEMPLATE_CAPABILITIES)), []);
-	}
-	const current = buildSchema(source);
-	const future = current.getMutationType()?.getFields().deleteTemplate
-		? current
-		: extendSchema(
-				current,
-				parse(
-					'input DeleteTemplateInput { templateId: UUID! } extend type Mutation { deleteTemplate(input: DeleteTemplateInput!): CallResult! }'
-				)
+		for (const name of ['UpdateTemplate', 'DeleteTemplate']) {
+			const document = parse(
+				readFileSync(`src/features/planner/templates/services/${name}.gql`, 'utf8')
 			);
-	assert.deepEqual(validate(future, parse(DELETE_TEMPLATE)), []);
+			assert.deepEqual(validate(schema, document), []);
+		}
+	}
 });
 
 test('every GraphQL operation matches the saved backend contract', () => {

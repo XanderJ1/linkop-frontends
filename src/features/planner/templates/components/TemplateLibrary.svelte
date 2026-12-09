@@ -6,8 +6,7 @@
 	import { Button, EmptyState, Modal, PageHeader, SearchInput, Skeleton } from '#lib';
 	import { savedTemplateMappings, templatePreviewDocument } from '../services/templateRequests';
 	import { session } from '#stores/session.store.svelte.js';
-	import { deleteEmailTemplate, loadTemplateCapabilities } from '../services/manageTemplates';
-	import type { TemplateCapabilities } from '../services/templateMutationContract';
+	import { deleteEmailTemplate } from '../services/manageTemplates';
 	import type { SavedEmailTemplate } from '../services/templateManagement';
 
 	const store = new FetchTemplatesStore();
@@ -16,8 +15,6 @@
 	let error = $state<string | null>(null);
 	let search = $state('');
 	let selectedId = $state<string | null>(null);
-	let capabilities = $state<TemplateCapabilities | null>(null);
-	let actionError = $state<string | null>(null);
 	let deleteTarget = $state<SavedEmailTemplate | null>(null);
 	let deleting = $state(false);
 	let deleteError = $state<string | null>(null);
@@ -41,20 +38,12 @@
 	async function refresh() {
 		if (!active || refreshing) return;
 		refreshing = true;
-		capabilities = null;
 		try {
-			const [result, actions] = await Promise.all([
-				store.fetch({ policy: 'NetworkOnly' }),
-				loadTemplateCapabilities().catch(() => null)
-			]);
+			const result = await store.fetch({ policy: 'NetworkOnly' });
 			if (result.errors?.length) throw result.errors;
 			if (!result.data?.fetchTemplates) throw new Error('Templates were not returned');
 			if (active) {
 				error = null;
-				capabilities = actions;
-				actionError = actions
-					? null
-					: 'Template actions could not be checked. Click Refresh to try again.';
 			}
 		} catch (cause) {
 			if (active)
@@ -76,7 +65,7 @@
 	}
 
 	async function confirmDelete() {
-		if (!deleteTarget || deleting || !capabilities?.delete) return;
+		if (!deleteTarget || deleting) return;
 		const id = deleteTarget.id;
 		deleting = true;
 		deleteError = null;
@@ -117,18 +106,6 @@
 	</PageHeader>
 	<SearchInput bind:value={search} placeholder="Search templates" />
 	{#if error}<p role="alert" class="text-sm text-lk-red-600">{error}</p>{/if}
-	{#if actionError}
-		<p role="status" class="text-sm text-lk-black-500">{actionError}</p>
-	{:else if capabilities && templates.some((template) => template.creatorId === session.user?.id) && (!capabilities.update || !capabilities.delete)}
-		<p role="status" class="text-sm text-lk-black-500">
-			Template {capabilities.update
-				? 'deletion is'
-				: capabilities.delete
-					? 'editing is'
-					: 'editing and deletion are'} not available on this server yet. Click Refresh after the API
-			is updated.
-		</p>
-	{/if}
 	<div aria-busy={loading}>
 		{#if loading}
 			<div class="space-y-3" role="status" aria-label="Loading templates">
@@ -172,17 +149,13 @@
 								<Button
 									variant="secondary"
 									href={`/planner/templates/${encodeURIComponent(template.id)}/edit`}
-									disabled={deleting || !capabilities?.update}
-									title={capabilities?.update
-										? 'Edit this template'
-										: 'Editing requires an API update or Refresh'}>Edit</Button
+									disabled={deleting}
+									title="Edit this template">Edit</Button
 								>
 								<Button
 									variant="softdanger"
-									disabled={deleting || !capabilities?.delete}
-									title={capabilities?.delete
-										? 'Delete this template'
-										: 'Deletion requires an API update or Refresh'}
+									disabled={deleting}
+									title="Delete this template"
 									onclick={() => {
 										deleteTarget = template;
 										deleteError = null;

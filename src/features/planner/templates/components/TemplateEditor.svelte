@@ -18,9 +18,8 @@
 
 	interface Props {
 		template?: SavedEmailTemplate;
-		canUpdate?: boolean;
 	}
-	let { template, canUpdate = true }: Props = $props();
+	let { template }: Props = $props();
 	let baseTemplate = $state(untrack(() => template ?? null));
 	const editing = $derived(!!baseTemplate);
 	let name = $state(untrack(() => template?.name ?? ''));
@@ -43,7 +42,6 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (saving) return;
-		if (editing && !canUpdate) return;
 		submitted = true;
 		error = null;
 		savedName = null;
@@ -101,12 +99,6 @@
 		<p role="status" class="lk-card px-5 py-4 text-sm text-lk-black-700">
 			Template <strong class="break-all">{savedName}</strong>
 			{editing ? 'was updated.' : 'was added. You can add another below.'}
-		</p>
-	{/if}
-	{#if editing && !canUpdate}
-		<p role="status" class="lk-card px-5 py-4 text-sm text-lk-black-600">
-			Editing templates is not available on this server yet. Your draft can be previewed, but saving
-			requires an API update.
 		</p>
 	{/if}
 
@@ -258,7 +250,7 @@
 			{#if editing}<Button href="/planner/templates" variant="secondary" disabled={saving} size="lg"
 					>Back to templates</Button
 				>{/if}
-			<Button type="submit" loading={saving} disabled={editing && !canUpdate} size="lg"
+			<Button type="submit" loading={saving} size="lg"
 				>{saving ? 'Saving template…' : editing ? 'Save changes' : 'Add template'}</Button
 			>
 		</div>

@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { Button, Skeleton } from '#lib';
 	import { session } from '#stores/session.store.svelte.js';
-	import { loadSavedTemplates, loadTemplateCapabilities } from '../services/manageTemplates';
+	import { loadSavedTemplates } from '../services/manageTemplates';
 	import type { SavedEmailTemplate } from '../services/templateManagement';
 	import TemplateEditor from './TemplateEditor.svelte';
 
@@ -10,7 +10,6 @@
 	let template = $state<SavedEmailTemplate | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let canUpdate = $state(false);
 	let version = 0;
 
 	async function load(id = templateId, userId = session.user?.id) {
@@ -19,16 +18,12 @@
 		error = null;
 		template = null;
 		try {
-			const [templates, capabilities] = await Promise.all([
-				loadSavedTemplates(),
-				loadTemplateCapabilities()
-			]);
+			const templates = await loadSavedTemplates();
 			if (request !== version) return;
 			const found = templates.find((item) => item.id === id);
 			if (!found) throw new Error('This template was deleted or is no longer available.');
 			if (!userId || found.creatorId !== userId)
 				throw new Error('Only the creator can edit this template.');
-			canUpdate = capabilities.update;
 			template = found;
 		} catch (cause) {
 			if (request === version)
@@ -63,5 +58,5 @@
 		</div>
 	</div>
 {:else if template}
-	{#key template.id}<TemplateEditor {template} {canUpdate} />{/key}
+	{#key template.id}<TemplateEditor {template} />{/key}
 {/if}

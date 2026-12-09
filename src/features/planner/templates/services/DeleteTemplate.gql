@@ -1,0 +1,7 @@
+mutation DeleteTemplate($templateId: UUID!) {
+	deleteTemplate(input: { templateId: $templateId }) {
+		success
+		message
+		code
+	}
+}
