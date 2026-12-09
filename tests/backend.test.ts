@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { buildSchema, coerceInputValue, isInputType, parse, validate } from 'graphql';
 import {
 	createEventInput,
@@ -15,6 +16,7 @@ import { missingQueryField } from '../src/lib/helpers/graphql.ts';
 import {
 	reminderInput,
 	reminderTime,
+	customReminderTime,
 	saveReminderSchedule,
 	cancelReminderSchedule,
 	type ReminderSchedule
@@ -116,6 +118,51 @@ test('reminder inputs use UTC, remove duplicate instants, and preserve backend m
 			),
 		/future/
 	);
+});
+
+test('exact reminder times require complete, valid, future local dates before the event', () => {
+	const eventStart = new Date('2030-01-10T14:00');
+	const now = new Date('2030-01-10T10:00').getTime();
+	const start = eventStart.toISOString();
+	assert.equal(
+		customReminderTime('2030-01-10', '12:37', start, now),
+		reminderTime(new Date('2030-01-10T12:37').toISOString())
+	);
+	for (const [date, time, message] of [
+		['', '12:37', /date/],
+		['2030-01-10', '', /time/],
+		['2030-02-30', '12:37', /valid/],
+		['2030-01-10', '25:00', /valid/],
+		['2030-01-10', '10:00', /future/],
+		['2030-01-10', '09:59', /future/],
+		['2030-01-10', '14:00', /before/],
+		['2030-01-11', '12:37', /before/]
+	] as const)
+		assert.throws(() => customReminderTime(date, time, start, now), message);
+});
+
+test('exact reminder minutes convert from the local zone to UTC and reject skipped DST times', () => {
+	for (const [zone, expected] of [
+		['UTC', '2030-01-10T12:37:00.000000Z'],
+		['Asia/Kolkata', '2030-01-10T07:07:00.000000Z'],
+		['America/New_York', '2030-01-10T17:37:00.000000Z']
+	]) {
+		const output = execFileSync(
+			process.execPath,
+			[
+				'--input-type=module',
+				'-e',
+				`import assert from 'node:assert/strict';
+				import { customReminderTime } from './src/features/planner/reminders/services/reminderRequests.ts';
+				console.log(customReminderTime('2030-01-10', '12:37', '2030-01-11T00:00:00Z', Date.parse('2030-01-10T00:00:00Z')));
+				if (process.env.TZ === 'America/New_York') {
+					assert.throws(() => customReminderTime('2030-03-10', '02:30', '2030-03-11T00:00:00Z', Date.parse('2030-03-09T00:00:00Z')), /valid/);
+				}`
+			],
+			{ env: { ...process.env, TZ: zone }, encoding: 'utf8' }
+		);
+		assert.equal(output.trim(), expected, zone);
+	}
 });
 
 test('reminder create, update, and delete inputs match the current saved schema', () => {

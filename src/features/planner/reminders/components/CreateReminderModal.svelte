@@ -4,7 +4,12 @@
 	import { HugeiconsIcon } from '@hugeicons/svelte';
 	import { Cancel01Icon, Add01Icon } from '@hugeicons/core-free-icons';
 	import { scheduleReminder } from '../services/scheduleReminder';
-	import { reminderInput, reminderTime, type ReminderSchedule } from '../services/reminderRequests';
+	import {
+		customReminderTime,
+		reminderInput,
+		reminderTime,
+		type ReminderSchedule
+	} from '../services/reminderRequests';
 	import { session } from '#stores/session.store.svelte.js';
 	import { Modal, Button, formatDateTime, toDatetimeLocalValue } from '#lib';
 
@@ -22,8 +27,11 @@
 	let title = $state('');
 	let description = $state('');
 	let alertTimes = $state<string[]>([]);
+	let customDate = $state('');
 	let customTime = $state('');
+	let customError = $state<string | null>(null);
 	let error = $state<string | null>(null);
+	let now = $state(Date.now());
 	let saving = $state(false);
 	let target = $state<ReminderSchedule | null>(null);
 	const formId = $props.id();
@@ -38,13 +46,18 @@
 	$effect(() => {
 		if (open) {
 			untrack(() => {
+				now = Date.now();
 				target = reminder;
 				title = reminder?.title ?? '';
 				description = reminder?.description ?? '';
 				alertTimes = reminder?.alertTime.map(reminderTime) ?? [];
+				customDate = '';
 				customTime = '';
+				customError = null;
 				error = null;
 			});
+			const timer = setInterval(() => (now = Date.now()), 30_000);
+			return () => clearInterval(timer);
 		}
 	});
 
@@ -58,19 +71,23 @@
 		addTime(at.toISOString());
 	}
 
-	function addCustom() {
-		if (!customTime || saving) return;
-		const at = new Date(customTime);
-		if (!Number.isFinite(at.getTime()) || at.getTime() <= Date.now()) {
-			error = 'Pick a valid time in the future.';
-			return;
+	function addCustom(): boolean {
+		if (saving) return false;
+		try {
+			addTime(customReminderTime(customDate, customTime, eventStartDate));
+		} catch (cause) {
+			customError = cause instanceof Error ? cause.message : 'Choose a valid reminder time.';
+			return false;
 		}
-		if (at.getTime() >= new Date(eventStartDate).getTime()) {
-			error = 'Pick a time before the event starts.';
-			return;
-		}
-		addTime(at.toISOString());
+		customDate = '';
 		customTime = '';
+		customError = null;
+		return true;
+	}
+
+	function clearCustomError() {
+		customError = null;
+		error = null;
 	}
 
 	function addTime(iso: string) {
@@ -81,6 +98,8 @@
 
 	async function save() {
 		if (saving) return;
+		// Include a pending exact time even if the user goes straight to Schedule/Save.
+		if ((customDate || customTime) && !addCustom()) return;
 		let input;
 		try {
 			input = reminderInput(
@@ -126,6 +145,7 @@
 		}}
 		class="space-y-4"
 		aria-busy={saving}
+		novalidate
 	>
 		<div>
 			<label for="rm-title" class="lk-label"
@@ -157,32 +177,69 @@
 			<p class="lk-label">Send it</p>
 			<div class="flex flex-wrap gap-2">
 				{#each OFFSETS as o (o.label)}
+					{@const passed = Date.parse(eventStartDate) - o.ms <= now}
 					<button
 						type="button"
 						onclick={() => addOffset(o.ms)}
-						disabled={saving}
+						disabled={saving || passed}
+						title={passed ? 'This send time has already passed' : undefined}
 						class="cursor-pointer rounded-full border border-lk-black-200 px-3 py-1.5 text-xs font-semibold
-							text-lk-black-600 transition-colors hover:border-lk-red-600 hover:text-lk-red-600"
+							text-lk-black-600 transition-colors hover:border-lk-red-600 hover:text-lk-red-600 disabled:cursor-default disabled:opacity-40 disabled:hover:border-lk-black-200 disabled:hover:text-lk-black-600"
 					>
 						{o.label}
 					</button>
 				{/each}
 			</div>
-			<div class="mt-2 flex gap-2">
-				<input
-					type="datetime-local"
-					class="lk-input"
-					bind:value={customTime}
-					disabled={saving}
-					min={toDatetimeLocalValue(new Date())}
-					max={toDatetimeLocalValue(new Date(eventStartDate))}
-					aria-label="Custom reminder time"
-				/>
-				<Button variant="soft" onclick={addCustom} disabled={saving}>
+			<fieldset class="mt-4 space-y-2">
+				<legend class="lk-label">Or choose an exact time</legend>
+				<p id="{formId}-custom-help" class="text-xs text-lk-black-500">
+					Choose any future time before {formatDateTime(eventStartDate)}. Presets in the past are
+					unavailable.
+				</p>
+				<div class="grid gap-3 sm:grid-cols-2">
+					<div class="min-w-0">
+						<label for="{formId}-date" class="lk-label">Date</label>
+						<input
+							id="{formId}-date"
+							type="date"
+							class="lk-input min-w-0"
+							bind:value={customDate}
+							oninput={clearCustomError}
+							disabled={saving}
+							min={toDatetimeLocalValue(now).slice(0, 10)}
+							max={toDatetimeLocalValue(eventStartDate).slice(0, 10)}
+							aria-invalid={!!customError}
+							aria-describedby="{formId}-custom-help {formId}-custom-error"
+						/>
+					</div>
+					<div class="min-w-0">
+						<label for="{formId}-time" class="lk-label">Time</label>
+						<input
+							id="{formId}-time"
+							type="time"
+							step="60"
+							class="lk-input min-w-0"
+							bind:value={customTime}
+							oninput={clearCustomError}
+							disabled={saving}
+							aria-invalid={!!customError}
+							aria-describedby="{formId}-custom-help {formId}-custom-error"
+						/>
+					</div>
+				</div>
+				{#if customError}
+					<p id="{formId}-custom-error" role="alert" class="text-sm font-medium text-lk-red-600">
+						{customError}
+					</p>
+				{/if}
+				<Button variant="soft" onclick={addCustom} disabled={saving || !customDate || !customTime}>
 					<HugeiconsIcon icon={Add01Icon} size={14} color="currentColor" strokeWidth={2.4} />
-					Add
+					Add time
 				</Button>
-			</div>
+				<p class="text-xs text-lk-black-500">
+					Use Add time for multiple reminders, or save directly to include the time above.
+				</p>
+			</fieldset>
 
 			{#if alertTimes.length}
 				<div class="mt-3 flex flex-wrap gap-2">

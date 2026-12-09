@@ -1,3 +1,5 @@
+import { toDatetimeLocalValue } from '../../../../lib/helpers/datetime.ts';
+
 export interface ReminderSchedule {
 	id: string;
 	eventContextId: string;
@@ -32,6 +34,27 @@ export function reminderTime(value: string): string {
 	if (Number.isNaN(date.getTime())) throw new Error('Choose a valid reminder time.');
 	const fraction = value.match(/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/i)?.[1] ?? '';
 	return `${date.toISOString().slice(0, 19)}.${fraction.padEnd(6, '0').slice(0, 6)}Z`;
+}
+
+/** Interpret the separate date and time fields in the browser's local time zone. */
+export function customReminderTime(
+	date: string,
+	time: string,
+	eventStartDate: string,
+	now = Date.now()
+): string {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Choose a reminder date.');
+	if (!/^\d{2}:\d{2}$/.test(time)) throw new Error('Choose a reminder time.');
+	const local = `${date}T${time}`;
+	const at = new Date(local);
+	// Reject invalid dates and times skipped when the local clock moves forward.
+	if (!Number.isFinite(at.getTime()) || toDatetimeLocalValue(at) !== local)
+		throw new Error('Choose a valid date and time in your local time zone.');
+	if (at.getTime() <= now) throw new Error('Choose a future reminder time.');
+	const iso = reminderTime(at.toISOString());
+	if (iso >= reminderTime(eventStartDate))
+		throw new Error('Choose a reminder time before the event starts.');
+	return iso;
 }
 
 export function reminderInput(
