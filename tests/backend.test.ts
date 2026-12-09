@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { buildSchema, coerceInputValue, isInputType, parse, validate } from 'graphql';
+import { buildSchema, coerceInputValue, extendSchema, isInputType, parse, validate } from 'graphql';
 import {
 	createEventInput,
 	inviteGuestInput,
@@ -22,6 +22,18 @@ import {
 	type ReminderSchedule
 } from '../src/features/planner/reminders/services/reminderRequests.ts';
 import { createTemplate } from '../src/features/planner/templates/services/createTemplate.ts';
+import {
+	saveTemplateChanges,
+	removeTemplate,
+	templateUpdateInput,
+	type SavedEmailTemplate
+} from '../src/features/planner/templates/services/templateManagement.ts';
+import {
+	TEMPLATE_CAPABILITIES,
+	UPDATE_TEMPLATE,
+	DELETE_TEMPLATE,
+	templateCapabilities
+} from '../src/features/planner/templates/services/templateMutationContract.ts';
 import { saveVerifiedProfile } from '../src/stores/profileRequests.ts';
 import {
 	addTemplateInput,
@@ -1138,6 +1150,214 @@ test('mutations reject missing payloads, GraphQL failures, business failures, an
 		).ok,
 		true
 	);
+});
+
+const ownedTemplate: SavedEmailTemplate = {
+	id: 'template-id',
+	creatorId: 'owner-id',
+	name: 'inviteTemplate',
+	template: '<h1>{EventName}</h1>',
+	contract: [{ key: '{EventName}', value: 'Event.Name' }]
+};
+
+test('template edits preserve HTML, explicit mappings, and additional saved contract entries', () => {
+	const template = {
+		...ownedTemplate,
+		contract: [
+			...ownedTemplate.contract,
+			{ key: '{title}', value: 'Notification.CustomTitle' },
+			{ key: '{Unused}', value: 'Venue.Name' }
+		]
+	};
+	const html = ' <h1>{title}</h1>\r\n<p>{EventName}</p> ';
+	const input = templateUpdateInput(template, ' inviteTemplate ', html, {
+		'{title}': 'Notification.CustomTitle',
+		'{EventName}': 'Event.Name'
+	});
+	assert.equal(input.templateId, template.id);
+	assert.equal(input.name, template.name);
+	assert.equal(input.content, html);
+	assert.deepEqual(input.contract, [
+		{ key: '{Unused}', value: 'Venue.Name' },
+		{ key: '{title}', value: 'Notification.CustomTitle' },
+		{ key: '{EventName}', value: 'Event.Name' }
+	]);
+	assert.throws(() =>
+		templateUpdateInput(template, template.name, html, {
+			'{title}': 'Unknown.NewValue',
+			'{EventName}': 'Event.Name'
+		})
+	);
+	assert.throws(() =>
+		addTemplateInput(template.name, html, {
+			'{title}': 'Notification.CustomTitle',
+			'{EventName}': 'Event.Name'
+		})
+	);
+});
+
+test('template updates keep their row ID, allow their existing name, and verify persisted fields', async () => {
+	let reads = 0;
+	let updates = 0;
+	const html = '<h2>{EventName}</h2>';
+	const saved = { ...ownedTemplate, template: html };
+	const result = await saveTemplateChanges(
+		ownedTemplate,
+		ownedTemplate.name,
+		html,
+		{ '{EventName}': 'Event.Name' },
+		'owner-id',
+		{
+			list: async () => (++reads === 1 ? [ownedTemplate] : [saved]),
+			update: async (input) => {
+				updates++;
+				assert.equal(input.templateId, ownedTemplate.id);
+				assert.equal(input.content, html);
+				return { ok: true, message: 'Saved' };
+			}
+		}
+	);
+	assert.equal(result.ok, true);
+	assert.deepEqual(result.template, saved);
+	assert.equal(updates, 1);
+	assert.equal(reads, 2);
+});
+
+test('template updates reject duplicate names, stale edits, missing rows and other owners before writing', async () => {
+	for (const templates of [
+		[ownedTemplate, { ...ownedTemplate, id: 'other-id' }],
+		[{ ...ownedTemplate, template: 'Changed by another session' }],
+		[],
+		[{ ...ownedTemplate, creatorId: 'another-owner' }]
+	]) {
+		const outcome = await saveTemplateChanges(
+			ownedTemplate,
+			ownedTemplate.name,
+			'New HTML',
+			{},
+			'owner-id',
+			{
+				list: async () => templates,
+				update: async () => {
+					assert.fail('Do not write after a failed preflight');
+				}
+			}
+		);
+		assert.equal(outcome.ok, false);
+	}
+	const denied = await saveTemplateChanges(
+		ownedTemplate,
+		ownedTemplate.name,
+		'New HTML',
+		{},
+		'other-user',
+		{
+			list: async () => {
+				assert.fail('Do not read or write an edit for another owner');
+			},
+			update: async () => {
+				assert.fail("Do not edit another owner's template");
+			}
+		}
+	);
+	assert.equal(denied.ok, false);
+});
+
+test('template update failures and unsuccessful persistence do not report success', async () => {
+	const result = await saveTemplateChanges(
+		ownedTemplate,
+		ownedTemplate.name,
+		'New HTML',
+		{},
+		'owner-id',
+		{
+			list: async () => [ownedTemplate],
+			update: async () => ({ ok: true, message: 'Saved' })
+		}
+	);
+	assert.equal(result.ok, false);
+	assert.match(result.message, /verify/);
+	let reads = 0;
+	const rejected = await saveTemplateChanges(
+		ownedTemplate,
+		ownedTemplate.name,
+		'New HTML',
+		{},
+		'owner-id',
+		{
+			list: async () => {
+				reads++;
+				return [ownedTemplate];
+			},
+			update: async () => ({ ok: false, message: 'Editing is unavailable' })
+		}
+	);
+	assert.equal(rejected.ok, false);
+	assert.equal(rejected.message, 'Editing is unavailable');
+	assert.equal(reads, 1);
+});
+
+test('template deletion uses the saved row ID, checks ownership and verifies absence', async () => {
+	let reads = 0;
+	const result = await removeTemplate(ownedTemplate, 'owner-id', {
+		list: async () => (++reads === 1 ? [ownedTemplate] : []),
+		remove: async (input) => {
+			assert.deepEqual(input, { templateId: ownedTemplate.id });
+			return { ok: true, message: 'Deleted' };
+		}
+	});
+	assert.equal(result.ok, true);
+	const remains = await removeTemplate(ownedTemplate, 'owner-id', {
+		list: async () => [ownedTemplate],
+		remove: async () => ({ ok: true, message: 'Deleted' })
+	});
+	assert.equal(remains.ok, false);
+	const denied = await removeTemplate(ownedTemplate, 'other-user', {
+		list: async () => {
+			assert.fail("Do not read or delete another owner's template");
+		},
+		remove: async () => {
+			assert.fail("Do not delete another owner's template");
+		}
+	});
+	assert.equal(denied.ok, false);
+	const stale = await removeTemplate(ownedTemplate, 'owner-id', {
+		list: async () => [{ ...ownedTemplate, name: 'Renamed' }],
+		remove: async () => {
+			assert.fail('Do not delete a changed template without renewed confirmation');
+		}
+	});
+	assert.equal(stale.ok, false);
+});
+
+test('template actions follow deployed capabilities and inline update inputs match both input type casings', () => {
+	assert.deepEqual(templateCapabilities(['addTemplate', 'updateTemplate']), {
+		update: true,
+		delete: false
+	});
+	assert.deepEqual(templateCapabilities(['updateTemplate', 'deleteTemplate']), {
+		update: true,
+		delete: true
+	});
+	assert.deepEqual(templateCapabilities([]), { update: false, delete: false });
+	const source = readFileSync('schema.graphql', 'utf8');
+	for (const schema of [
+		buildSchema(source),
+		buildSchema(source.replaceAll('updateTemplateInput', 'UpdateTemplateInput'))
+	]) {
+		assert.deepEqual(validate(schema, parse(UPDATE_TEMPLATE)), []);
+		assert.deepEqual(validate(schema, parse(TEMPLATE_CAPABILITIES)), []);
+	}
+	const current = buildSchema(source);
+	const future = current.getMutationType()?.getFields().deleteTemplate
+		? current
+		: extendSchema(
+				current,
+				parse(
+					'input DeleteTemplateInput { templateId: UUID! } extend type Mutation { deleteTemplate(input: DeleteTemplateInput!): CallResult! }'
+				)
+			);
+	assert.deepEqual(validate(future, parse(DELETE_TEMPLATE)), []);
 });
 
 test('every GraphQL operation matches the saved backend contract', () => {

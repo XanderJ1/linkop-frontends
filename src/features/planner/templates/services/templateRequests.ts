@@ -133,7 +133,12 @@ export function savedTemplateMappings(
 	);
 }
 
-export function templateErrors(name: string, content: string, mappings: TemplateMappings) {
+export function templateErrors(
+	name: string,
+	content: string,
+	mappings: TemplateMappings,
+	savedMappings: TemplateMappings = {}
+) {
 	return {
 		name: name.trim() ? null : 'Enter a template name.',
 		content: content.trim() ? null : 'Paste the HTML content for your template.',
@@ -141,6 +146,10 @@ export function templateErrors(name: string, content: string, mappings: Template
 			(placeholder) =>
 				!TEMPLATE_VARIABLES.some(
 					(variable) => variable.value === templateVariable(placeholder, mappings)
+				) &&
+				!(
+					savedMappings[placeholder] &&
+					savedMappings[placeholder] === templateVariable(placeholder, mappings)
 				)
 		)
 			? 'Select a value for every placeholder before saving.'
