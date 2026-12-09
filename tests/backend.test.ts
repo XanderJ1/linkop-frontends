@@ -10,6 +10,15 @@ import {
 	updateEventInput
 } from '../src/features/planner/events/services/eventRequests.ts';
 import { runMutation } from '../src/lib/helpers/mutation.ts';
+import { toDatetimeLocalValue } from '../src/lib/helpers/datetime.ts';
+import { missingQueryField } from '../src/lib/helpers/graphql.ts';
+import {
+	reminderInput,
+	reminderTime,
+	saveReminderSchedule,
+	cancelReminderSchedule,
+	type ReminderSchedule
+} from '../src/features/planner/reminders/services/reminderRequests.ts';
 import { createTemplate } from '../src/features/planner/templates/services/createTemplate.ts';
 import { saveVerifiedProfile } from '../src/stores/profileRequests.ts';
 import {
@@ -28,7 +37,8 @@ import { validateEvent } from '../src/features/planner/events/services/eventSche
 import { googleCalendarUrl } from '../src/features/planner/events/services/calendar.ts';
 import {
 	MAX_UPDATE_LENGTH,
-	sendUpdateInput
+	sendUpdateInput,
+	updateRecipientCount
 } from '../src/features/planner/events/services/updateRequests.ts';
 import {
 	guestAcceptanceOutcome,
@@ -53,6 +63,273 @@ import {
 	notificationSender,
 	type UserNotification
 } from '../src/features/planner/notifications/services/notifications.ts';
+
+const reminderNow = Date.parse('2030-01-10T10:00:00Z');
+const reminderStart = '2030-01-10T14:00:00Z';
+const reminderValues = {
+	eventId: 'event-id',
+	title: ' Meet soon ',
+	description: ' Bring water ',
+	alertTimes: ['2030-01-10T12:00:00Z', '2030-01-10T13:00:00+01:00']
+};
+const savedReminder: ReminderSchedule = {
+	id: 'reminder-id',
+	eventContextId: 'event-id',
+	title: 'Meet soon',
+	description: 'Bring water',
+	alertTime: ['2030-01-10T12:00:00.000000Z'],
+	isCompleted: false
+};
+
+test('reminder inputs use UTC, remove duplicate instants, and preserve backend microseconds', () => {
+	assert.equal(reminderTime('2030-01-10T13:00:00.1234567+01:00'), '2030-01-10T12:00:00.123456Z');
+	assert.deepEqual(reminderInput(reminderValues, reminderStart, [], reminderNow), {
+		eventId: 'event-id',
+		title: 'Meet soon',
+		description: 'Bring water',
+		alertTimes: ['2030-01-10T12:00:00.000000Z']
+	});
+	assert.throws(() => reminderTime('2030-01-10T12:00:00'), /time zone/);
+	assert.throws(() => reminderTime('not-a-dateZ'), /valid/);
+	for (const alertTimes of [
+		[],
+		[reminderStart],
+		['2030-01-10T15:00:00Z'],
+		['2030-01-10T09:00:00Z']
+	])
+		assert.throws(() =>
+			reminderInput({ ...reminderValues, alertTimes }, reminderStart, [], reminderNow)
+		);
+	const existing = ['2030-01-10T09:00:00.123456Z'];
+	assert.deepEqual(
+		reminderInput({ ...reminderValues, alertTimes: existing }, reminderStart, existing, reminderNow)
+			.alertTimes,
+		existing
+	);
+	assert.throws(
+		() =>
+			reminderInput(
+				{ ...reminderValues, alertTimes: ['2030-01-10T09:00:00.123457Z'] },
+				reminderStart,
+				existing,
+				reminderNow
+			),
+		/future/
+	);
+});
+
+test('reminder create, update, and delete inputs match the current saved schema', () => {
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	const input = reminderInput(reminderValues, reminderStart, [], reminderNow);
+	for (const [typeName, value] of [
+		['createReminderInput', input],
+		['updateReminderInput', input],
+		['deleteReminderInput', { reminderId: savedReminder.id }]
+	] as const) {
+		const type = schema.getType(typeName);
+		assert.ok(isInputType(type));
+		assert.deepEqual(coerceInputValue(value, type), value);
+	}
+});
+
+test('reminder creation calls create once and verifies the schedule without a follow-up update', async () => {
+	let reads = 0;
+	let creates = 0;
+	const result = await saveReminderSchedule(
+		reminderValues,
+		reminderStart,
+		undefined,
+		{
+			load: async () => (++reads === 1 ? [] : [savedReminder]),
+			create: async (input) => {
+				creates++;
+				assert.equal(input.eventId, 'event-id');
+				assert.deepEqual(input.alertTimes, savedReminder.alertTime);
+				return { ok: true, message: 'Created' };
+			},
+			update: async () => {
+				assert.fail('Creation already persists the selected times');
+			}
+		},
+		reminderNow
+	);
+	assert.equal(result.ok, true);
+	assert.equal(creates, 1);
+	assert.equal(result.reminder?.id, 'reminder-id');
+});
+
+test('reminder editing sends the event ID and refuses duplicate or stale configurations', async () => {
+	const result = await saveReminderSchedule(
+		reminderValues,
+		reminderStart,
+		savedReminder.id,
+		{
+			load: async () => [savedReminder],
+			create: async () => {
+				assert.fail('Editing must not create another schedule');
+			},
+			update: async (input) => {
+				assert.equal(input.eventId, 'event-id');
+				assert.notEqual(input.eventId, savedReminder.id);
+				return { ok: true, message: 'Updated' };
+			}
+		},
+		reminderNow
+	);
+	assert.equal(result.ok, true);
+	for (const [rows, id] of [
+		[[savedReminder], undefined],
+		[[savedReminder], 'stale-id'],
+		[[savedReminder, { ...savedReminder, id: 'second-reminder' }], savedReminder.id],
+		[[], savedReminder.id]
+	] as const) {
+		const rejected = await saveReminderSchedule(
+			reminderValues,
+			reminderStart,
+			id,
+			{
+				load: async () => rows,
+				create: async () => {
+					assert.fail('Do not create for a changed or duplicate schedule');
+				},
+				update: async () => {
+					assert.fail('Do not overwrite a changed or duplicate schedule');
+				}
+			},
+			reminderNow
+		);
+		assert.equal(rejected.ok, false);
+	}
+});
+
+test('partially saved reminder failures return the saved row for an update retry', async () => {
+	let reads = 0;
+	const partial = await saveReminderSchedule(
+		reminderValues,
+		reminderStart,
+		undefined,
+		{
+			load: async () => (++reads === 1 ? [] : [savedReminder]),
+			create: async () => ({ ok: false, message: 'Queue unavailable' }),
+			update: async () => {
+				assert.fail('Do not automatically requeue after a failed creation');
+			}
+		},
+		reminderNow
+	);
+	assert.equal(partial.ok, false);
+	assert.equal(partial.reminder?.id, savedReminder.id);
+	assert.match(partial.message, /Save again/);
+	const retry = await saveReminderSchedule(
+		reminderValues,
+		reminderStart,
+		partial.reminder!.id,
+		{
+			load: async () => [savedReminder],
+			create: async () => {
+				assert.fail('Retry the saved configuration rather than creating a duplicate');
+			},
+			update: async () => ({ ok: true, message: 'Requeued' })
+		},
+		reminderNow
+	);
+	assert.equal(retry.ok, true);
+});
+
+test('unverified reminder saves and unavailable reads never report success', async () => {
+	for (const saved of [
+		null,
+		{ ...savedReminder, title: 'Different title' },
+		{ ...savedReminder, alertTime: ['2030-01-10T13:00:00Z'] }
+	]) {
+		let reads = 0;
+		const result = await saveReminderSchedule(
+			reminderValues,
+			reminderStart,
+			undefined,
+			{
+				load: async () => (++reads === 1 ? [] : saved ? [saved] : []),
+				create: async () => ({ ok: true, message: 'Saved' }),
+				update: async () => {
+					assert.fail('Do not repair an unverified save automatically');
+				}
+			},
+			reminderNow
+		);
+		assert.equal(result.ok, false);
+	}
+	let reads = 0;
+	const unavailable = await saveReminderSchedule(
+		reminderValues,
+		reminderStart,
+		undefined,
+		{
+			load: async () => {
+				if (++reads === 1) return [];
+				throw new Error('Offline');
+			},
+			create: async () => ({ ok: true, message: 'Saved' }),
+			update: async () => {
+				assert.fail('Do not overwrite on a read failure');
+			}
+		},
+		reminderNow
+	);
+	assert.equal(unavailable.ok, false);
+	assert.match(unavailable.message, /verify/);
+});
+
+test('reminder cancellation deletes by reminder ID and verifies that the row is gone', async () => {
+	const result = await cancelReminderSchedule(savedReminder.id, {
+		remove: async (input) => {
+			assert.deepEqual(input, { reminderId: 'reminder-id' });
+			return { ok: true, message: 'Deleted' };
+		},
+		load: async () => []
+	});
+	assert.equal(result.ok, true);
+	const remains = await cancelReminderSchedule(savedReminder.id, {
+		remove: async () => ({ ok: true, message: 'Deleted' }),
+		load: async () => [savedReminder]
+	});
+	assert.equal(remains.ok, false);
+	const denied = await cancelReminderSchedule(savedReminder.id, {
+		remove: async () => ({ ok: false, message: 'Not permitted' }),
+		load: async () => {
+			assert.fail('Do not verify a rejected deletion');
+		}
+	});
+	assert.equal(denied.ok, false);
+});
+
+test('missing query detection recognizes deployed-schema errors without confusing network failures', async () => {
+	const errors = [
+		{
+			message: 'The field `fetchUserNotifications` does not exist on the type `Query`.',
+			extensions: { type: 'Query', field: 'fetchUserNotifications' }
+		}
+	];
+	assert.equal(missingQueryField(errors, 'fetchUserNotifications'), true);
+	assert.equal(missingQueryField({ errors }, 'fetchUserNotifications'), true);
+	assert.equal(missingQueryField(new Error(errors[0].message), 'fetchUserNotifications'), true);
+	assert.equal(missingQueryField(errors, 'fetchTemplates'), false);
+	assert.equal(missingQueryField(new Error('Network error'), 'fetchUserNotifications'), false);
+	const result = await createTemplate(
+		'newTemplate',
+		'<p>Hello</p>',
+		{},
+		{
+			list: async () => {
+				throw [{ message: 'The field `fetchTemplates` does not exist on the type `Query`.' }];
+			},
+			create: async () => {
+				assert.fail('Do not skip duplicate checks when the API lacks the list query');
+			}
+		}
+	);
+	assert.equal(result.ok, false);
+	assert.match(result.message, /API update/);
+});
 
 test('template creation rejects exact duplicate names and never writes after a failed name check', async () => {
 	const create = async () => {
@@ -344,6 +621,21 @@ test('empty and oversized updates are rejected before sending', () => {
 	);
 });
 
+test('update recipient counts exclude declined, cancelled, and unknown guest statuses', () => {
+	assert.equal(updateRecipientCount([]), 0);
+	assert.equal(
+		updateRecipientCount([
+			{ ...emailGuest, status: 'PENDING' },
+			{ ...emailGuest, isSystemUser: true, status: 'ACCEPTED' },
+			{ status: 'DECLINED' },
+			{ status: 'CANCELLED' },
+			{ status: 'UNKNOWN' }
+		]),
+		2
+	);
+	assert.equal(updateRecipientCount([{ status: 'DECLINED' }, { status: 'CANCELLED' }]), 0);
+});
+
 test('email invitation URLs map the event path and opaque query token to GraphQL input', () => {
 	const token = 'opaque-token_123+/%2B=';
 	const url = new URL(`https://linkop.example/events/${invitationEventId}/accept`);
@@ -533,6 +825,33 @@ test('edit request preserves category and updates only a moved pin using the sav
 	assert.equal(input.startDate, '2030-01-10T12:00:00.000Z');
 	assert.equal(input.endDate, '2030-01-10T13:00:00.000Z');
 	assert.equal('date' in input, false);
+});
+
+test('editing preserves exact saved times unless the displayed minute changes', () => {
+	const event = {
+		id: 'event-id',
+		eventStartDate: '2030-01-10T13:00:45.123456+01:00',
+		eventEndDate: '2030-01-10T14:00:59.654321+01:00'
+	} as EventSummary;
+	const edit = {
+		...values,
+		date: toDatetimeLocalValue(event.eventStartDate),
+		endDate: toDatetimeLocalValue(event.eventEndDate)
+	};
+	const unchanged = updateEventInput(event, edit);
+	assert.equal(unchanged.startDate, event.eventStartDate);
+	assert.equal(unchanged.endDate, event.eventEndDate);
+	// An unrelated edit must not silently move the event or notify guests of time changes.
+	assert.equal(
+		updateEventInput(event, { ...edit, name: 'New name' }).startDate,
+		event.eventStartDate
+	);
+	const moved = updateEventInput(event, { ...edit, date: '2030-01-10T15:15' });
+	assert.equal(moved.startDate, new Date('2030-01-10T15:15').toISOString());
+	assert.equal(moved.endDate, event.eventEndDate);
+	const endMoved = updateEventInput(event, { ...edit, endDate: '2030-01-10T16:30' });
+	assert.equal(endMoved.startDate, event.eventStartDate);
+	assert.equal(endMoved.endDate, new Date('2030-01-10T16:30').toISOString());
 });
 
 test('editing validates the end time, including when moving the start beyond the saved end', () => {

@@ -412,6 +412,8 @@ input ReminderContextFilterInput {
   id: UuidOperationFilterInput
   eventContext: EventContextFilterInput
   eventContextId: UuidOperationFilterInput
+  title: StringOperationFilterInput
+  description: StringOperationFilterInput
   createdAt: DateTimeOperationFilterInput
   alertTime: ListDateTimeOperationFilterInput
   isCompleted: BooleanOperationFilterInput
@@ -422,6 +424,8 @@ input ReminderContextSortInput {
   id: SortEnumType
   eventContext: EventContextSortInput
   eventContextId: SortEnumType
+  title: SortEnumType
+  description: SortEnumType
   createdAt: SortEnumType
   isCompleted: SortEnumType
   updatedAt: SortEnumType
@@ -986,6 +990,8 @@ type ReminderContext {
   id: UUID!
   eventContext: EventContext!
   eventContextId: UUID!
+  title: String!
+  description: String!
   createdAt: DateTime!
   alertTime: [DateTime!]!
   isCompleted: Boolean!

@@ -87,6 +87,7 @@ export const TEMPLATE_VARIABLES = [
 export const TEMPLATE_NAMES = [
 	{ value: 'inviteTemplate', label: 'Guest invitations' },
 	{ value: 'sendUpdateTemplate', label: 'Event updates' },
+	{ value: 'sendReminderTemplate', label: 'Scheduled event reminders' },
 	{ value: 'createEventTemplate', label: 'Event creation confirmation' },
 	{ value: 'removeTemplate', label: 'Guest removal' },
 	{ value: 'removeGroupTemplate', label: 'Group removal' }

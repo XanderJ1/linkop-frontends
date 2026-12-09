@@ -9,8 +9,8 @@ export async function addTemplate(name: string, content: string, mappings: Templ
 	return createTemplate(name, content, mappings, {
 		list: async () => {
 			const result = await templates.fetch({ policy: 'NetworkOnly' });
-			if (result.errors?.length || !result.data?.fetchTemplates)
-				throw new Error('Template names could not be checked');
+			if (result.errors?.length) throw result.errors;
+			if (!result.data?.fetchTemplates) throw new Error('Template names could not be checked');
 			return result.data.fetchTemplates;
 		},
 		create: (input) =>

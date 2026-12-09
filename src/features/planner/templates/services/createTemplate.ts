@@ -1,4 +1,5 @@
 import type { AddTemplateInput } from '$houdini/graphql/inputs';
+import { missingQueryField } from '../../../../lib/helpers/graphql.ts';
 import { addTemplateInput, type TemplateMappings } from './templateRequests.ts';
 
 interface Outcome {
@@ -27,10 +28,12 @@ export async function createTemplate(
 	let templates: readonly { name: string }[];
 	try {
 		templates = await requests.list();
-	} catch {
+	} catch (cause) {
 		return {
 			ok: false,
-			message: "Couldn't check existing template names. Your draft is still here; try again."
+			message: missingQueryField(cause, 'fetchTemplates')
+				? 'This server needs an API update before template names can be checked. Your draft is still here.'
+				: "Couldn't check existing template names. Your draft is still here; try again."
 		};
 	}
 	if (templates.some((template) => template.name === input.name)) {

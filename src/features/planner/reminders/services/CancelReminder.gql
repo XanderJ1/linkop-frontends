@@ -1,8 +1,0 @@
-# deleteReminder currently fails in the backend. Clearing alert times cancels delivery.
-mutation CancelReminder($reminderId: UUID!) {
-	cancelReminder: updateReminder(input: { eventId: $reminderId, alertTimes: [] }) {
-		success
-		message
-		code
-	}
-}

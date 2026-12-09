@@ -1,5 +1,6 @@
 import type { CreateEventInput, InviteGuestInput, UpdateEventInput } from '$houdini/graphql/inputs';
 import type { EventFormValues, EventSummary } from './types.ts';
+import { toDatetimeLocalValue } from '../../../../lib/helpers/datetime.ts';
 
 export function normalizeGuestEmail(value: string): string | null {
 	const email = value.trim().toLowerCase();
@@ -63,8 +64,16 @@ export function updateEventInput(event: EventSummary, values: EventFormValues): 
 		eventId: event.id,
 		name: values.name.trim(),
 		description: values.description.trim(),
-		startDate: new Date(values.date).toISOString(),
-		endDate: new Date(values.endDate).toISOString(),
+		// The picker displays minutes; preserve saved seconds, microseconds and DST offset
+		// when the displayed value hasn't changed, so saving doesn't notify guests needlessly.
+		startDate:
+			values.date === toDatetimeLocalValue(event.eventStartDate)
+				? event.eventStartDate
+				: new Date(values.date).toISOString(),
+		endDate:
+			values.endDate === toDatetimeLocalValue(event.eventEndDate)
+				? event.eventEndDate
+				: new Date(values.endDate).toISOString(),
 		locationName: values.location.trim(),
 		imageUrl: values.imageUrl,
 		privacy: values.privacy,

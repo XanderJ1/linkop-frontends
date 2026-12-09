@@ -25,9 +25,9 @@
 	}: Props = $props();
 
 	const CHANNELS = [
-		{ icon: Notification03Icon, label: 'In-app', ready: true },
-		{ icon: Mail01Icon, label: 'Email', ready: true },
-		{ icon: Message01Icon, label: 'SMS', ready: false }
+		{ icon: Notification03Icon, label: 'In-app' },
+		{ icon: Mail01Icon, label: 'Email' },
+		{ icon: Message01Icon, label: 'SMS (when enabled)' }
 	];
 </script>
 
@@ -57,18 +57,16 @@
 		>
 			<p class="text-sm font-medium text-lk-black-900">Keep everyone in the loop</p>
 			<p class="mt-1 text-sm text-lk-black-500">
-				Updates reach everyone on the guest list. Use them for changes of plan, what to bring, or a
-				last call.
+				Saving event changes automatically sends an update to guests with pending or accepted
+				invitations. Send a separate message here for what to bring or other announcements.
 			</p>
 			<div class="mt-3 flex flex-wrap gap-1.5">
 				{#each CHANNELS as channel (channel.label)}
 					<span
-						class="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {channel.ready
-							? 'bg-lk-red-600/10 text-lk-red-600'
-							: 'bg-lk-black-900/6 text-lk-black-400'}"
+						class="flex items-center gap-1.5 rounded-full bg-lk-red-600/10 px-2.5 py-1 text-xs font-medium text-lk-red-600"
 					>
 						<HugeiconsIcon icon={channel.icon} size={13} color="currentColor" strokeWidth={2} />
-						{channel.label}{channel.ready ? '' : ' · soon'}
+						{channel.label}
 					</span>
 				{/each}
 			</div>

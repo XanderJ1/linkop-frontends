@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { FetchTemplatesStore } from '$houdini';
+	import { missingQueryField } from '#lib/helpers/graphql.js';
 	import { Button, EmptyState, Modal, PageHeader, SearchInput, Skeleton } from '#lib';
 	import { savedTemplateMappings, templatePreviewDocument } from '../services/templateRequests';
 
@@ -32,11 +33,14 @@
 		refreshing = true;
 		try {
 			const result = await store.fetch({ policy: 'NetworkOnly' });
-			if (result.errors?.length || !result.data?.fetchTemplates)
-				throw new Error('Templates were not returned');
+			if (result.errors?.length) throw result.errors;
+			if (!result.data?.fetchTemplates) throw new Error('Templates were not returned');
 			if (active) error = null;
-		} catch {
-			if (active) error = "Couldn't load the saved templates. Try again.";
+		} catch (cause) {
+			if (active)
+				error = missingQueryField(cause, 'fetchTemplates')
+					? 'Saved templates are not available on this server yet. Ask the administrator to update the API, then click Refresh.'
+					: "Couldn't load the saved templates. Try again.";
 		} finally {
 			if (active) {
 				loading = false;

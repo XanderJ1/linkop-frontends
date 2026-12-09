@@ -2,7 +2,11 @@
 	import { toast } from 'svelte-sonner';
 	import { Button, Modal } from '#lib';
 	import type { EventSummary } from '../../services/types';
-	import { MAX_UPDATE_LENGTH, sendUpdateInput } from '../../services/updateRequests';
+	import {
+		MAX_UPDATE_LENGTH,
+		sendUpdateInput,
+		updateRecipientCount
+	} from '../../services/updateRequests';
 	import { sendEventUpdate } from '../../services/sendEventUpdate';
 
 	interface Props {
@@ -17,12 +21,13 @@
 	const formId = $props.id();
 	const messageId = `${formId}-message`;
 	const errorId = `${formId}-error`;
+	const recipientCount = $derived(updateRecipientCount(event.guests));
 
 	async function send(e: SubmitEvent) {
 		e.preventDefault();
 		if (sending) return;
-		if (!event.guests.length) {
-			error = 'Invite guests before sending an update.';
+		if (!recipientCount) {
+			error = 'Updates need at least one guest with a pending or accepted invitation.';
 			return;
 		}
 		try {
@@ -55,9 +60,9 @@
 >
 	<form id={formId} onsubmit={send} class="space-y-4" aria-busy={sending}>
 		<p class="text-sm text-lk-black-500">
-			{event.guests.length
-				? `Send to all ${event.guests.length} ${event.guests.length === 1 ? 'guest' : 'guests'} on this event's guest list. Guests receive email updates; members also get an in-app notification.`
-				: 'Invite guests before sending an update.'}
+			{recipientCount
+				? `Send to ${recipientCount} ${recipientCount === 1 ? 'guest' : 'guests'} with pending or accepted invitations. Guests with an email address receive email updates; members also get an in-app notification. SMS is available for members with a phone number when enabled by the server.`
+				: 'Updates need at least one guest with a pending or accepted invitation.'}
 		</p>
 		<div class="space-y-2">
 			<label for={messageId} class="block text-sm font-medium text-lk-black-900">Your message</label
@@ -88,7 +93,7 @@
 			<button
 				type="submit"
 				form={formId}
-				disabled={sending || !event.guests.length}
+				disabled={sending || !recipientCount}
 				class="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-lk-black-900 px-4 py-2 text-sm font-medium text-lk-white transition-colors hover:bg-lk-black-700 disabled:cursor-default disabled:opacity-50"
 				>{sending ? 'Sending…' : 'Send update'}</button
 			>

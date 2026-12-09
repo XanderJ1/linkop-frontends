@@ -5,6 +5,7 @@
 	import { Notification03Icon } from '@hugeicons/core-free-icons';
 	import { Button, EmptyState, PageHeader, SearchInput, Skeleton, UserAvatar } from '#lib';
 	import { session } from '#stores/session.store.svelte.js';
+	import { missingQueryField } from '#lib/helpers/graphql.js';
 	import {
 		notificationDate,
 		notificationItems,
@@ -17,6 +18,7 @@
 	let error = $state<string | null>(null);
 	let search = $state('');
 	let active = false;
+	let unavailable = false;
 	const items = $derived(
 		notificationItems($store.data?.fetchUserNotifications ?? [], session.user?.id)
 	);
@@ -27,11 +29,19 @@
 		refreshing = true;
 		try {
 			const result = await store.fetch({ policy: 'NetworkOnly' });
-			if (result.errors?.length || !result.data?.fetchUserNotifications)
-				throw new Error('Notifications were not returned');
-			if (active) error = null;
-		} catch {
-			if (active) error = "Couldn't refresh your notifications. Try again.";
+			if (result.errors?.length) throw result.errors;
+			if (!result.data?.fetchUserNotifications) throw new Error('Notifications were not returned');
+			if (active) {
+				error = null;
+				unavailable = false;
+			}
+		} catch (cause) {
+			if (active) {
+				unavailable = missingQueryField(cause, 'fetchUserNotifications');
+				error = unavailable
+					? 'Notifications are not available on this server yet. Ask the administrator to update the API, then click Refresh.'
+					: "Couldn't refresh your notifications. Try again.";
+			}
 		} finally {
 			if (active) {
 				loading = false;
@@ -44,7 +54,7 @@
 		active = true;
 		void refresh();
 		const refreshVisible = () => {
-			if (document.visibilityState === 'visible') void refresh();
+			if (!unavailable && document.visibilityState === 'visible') void refresh();
 		};
 		const interval = setInterval(refreshVisible, 60_000);
 		window.addEventListener('focus', refreshVisible);

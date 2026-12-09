@@ -56,7 +56,15 @@
 			toast.error(outcome.message);
 			return;
 		}
-		toast.success('Changes saved');
+		if (outcome.message.includes('guest notifications could not be sent')) {
+			toast.warning(outcome.message, {
+				description:
+					'Use Send an update in the Updates tab to notify guests. Saving unchanged details will not resend notifications.',
+				duration: 10000
+			});
+		} else {
+			toast.success(outcome.message || 'Changes saved');
+		}
 		open = false;
 		onsaved?.();
 	}
@@ -91,6 +99,9 @@
 
 	<!-- The plain Minimal backdrop, so the glass fields read; the theme shows on the cover -->
 	<div class="h-full overflow-y-auto overscroll-contain px-5 pt-14 pb-6 sm:px-6">
+		<p class="mb-4 text-sm text-lk-black-500">
+			Saving changes automatically notifies guests with pending or accepted invitations.
+		</p>
 		{#key session}
 			<EventForm
 				mode="edit"
