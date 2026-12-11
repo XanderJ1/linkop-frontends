@@ -1,5 +1,5 @@
 import type { CreateEventInput, InviteGuestInput, UpdateEventInput } from '$houdini/graphql/inputs';
-import type { EventFormValues, EventSummary } from './types.ts';
+import type { EventFormValues, EventSummary, GuestContact } from './types.ts';
 import { toDatetimeLocalValue } from '../../../../lib/helpers/datetime.ts';
 
 export function normalizeGuestEmail(value: string): string | null {
@@ -7,34 +7,52 @@ export function normalizeGuestEmail(value: string): string | null {
 	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-/** Keep system IDs and external emails together without creating duplicate invitations. */
-export function invitees(selections: readonly string[]) {
+/** Keep the country code and digits for SMS; never infer a country from the browser. */
+export function normalizeGuestPhone(value: string): string | null {
+	const phone = value.trim();
+	if (!phone) return null;
+	const normalized = phone.replace(/[\s().-]/g, '');
+	if (!/^\+[1-9]\d{6,14}$/.test(normalized))
+		throw new Error('Include the country code, like +233 20 123 4567.');
+	return normalized;
+}
+
+/** Keep system IDs and external contacts together without creating duplicate invitations. */
+export function invitees(selections: readonly string[], contacts: readonly GuestContact[] = []) {
 	const guestIds = new Set<string>();
-	const guestListEmail = new Set<string>();
+	const guestsData = new Map<string, GuestContact>();
 	for (const selection of selections) {
 		const value = selection.trim();
 		if (!value) continue;
 		if (value.startsWith('email:')) {
 			const email = normalizeGuestEmail(value.slice(6));
 			if (!email) throw new Error('Enter a valid email address for each guest.');
-			guestListEmail.add(email);
+			const contact = contacts.find((guest) => normalizeGuestEmail(guest.email) === email);
+			guestsData.set(email, {
+				email,
+				phoneNumber: normalizeGuestPhone(contact?.phoneNumber ?? '')
+			});
 		} else {
 			guestIds.add(value);
 		}
 	}
 	return {
 		guestIds: [...guestIds],
-		guestListEmail: [...guestListEmail]
+		guestsData: [...guestsData.values()]
 	};
 }
 
-export function inviteGuestInput(eventId: string, selections: readonly string[]): InviteGuestInput {
-	const guests = invitees(selections);
-	return { eventId, guestListIds: guests.guestIds, guestListEmail: guests.guestListEmail };
+export function inviteGuestInput(
+	eventId: string,
+	selections: readonly string[],
+	contacts: readonly GuestContact[] = []
+): InviteGuestInput {
+	const guests = invitees(selections, contacts);
+	return { eventId, guestListIds: guests.guestIds, guestsData: guests.guestsData };
 }
 
 export function createEventInput(values: EventFormValues): CreateEventInput {
-	const guests = invitees(values.guestIds);
+	const guests = invitees(values.guestIds, values.guestContacts);
 	return {
 		name: values.name.trim(),
 		description: values.description.trim(),
@@ -45,7 +63,7 @@ export function createEventInput(values: EventFormValues): CreateEventInput {
 		privacy: values.privacy,
 		category: values.category,
 		guestIds: guests.guestIds,
-		guestListEmail: guests.guestListEmail,
+		guestsData: guests.guestsData,
 		eventLocation:
 			values.latitude !== null && values.longitude !== null
 				? { latitude: values.latitude, longitude: values.longitude }

@@ -81,6 +81,13 @@ export interface EventFormValues {
 	longitude: number | null;
 	/** Registered user ids or `email:address` selections from the email field. */
 	guestIds: string[];
+	/** Contact details for selected external email guests, including optional SMS numbers. */
+	guestContacts?: GuestContact[];
+}
+
+export interface GuestContact {
+	email: string;
+	phoneNumber: string | null;
 }
 
 export function mapsUrl(point: Pick<GeoPoint, 'latitude' | 'longitude'>) {

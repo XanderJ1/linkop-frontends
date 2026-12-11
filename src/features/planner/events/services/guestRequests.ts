@@ -7,9 +7,14 @@ export function uninviteGuestInput(
 ): UnInviteGuestsInput | null {
 	// The API expects user IDs, not GuestContext row IDs. Email guests must be
 	// identified by their saved email, preserving its spelling for exact matches.
-	if (guest.userid) return { eventId, guestListIds: [guest.userid], guestListEmail: [] };
+	if (guest.userid) return { eventId, guestListIds: [guest.userid], guestsData: [] };
 	const email = guest.guestDetails?.email;
-	if (email?.trim()) return { eventId, guestListIds: [], guestListEmail: [email] };
+	if (email?.trim())
+		return {
+			eventId,
+			guestListIds: [],
+			guestsData: [{ email, phoneNumber: guest.guestDetails?.phoneNumber ?? null }]
+		};
 	return null;
 }
 
@@ -33,7 +38,11 @@ export function uninviteGuestsInput(
 	return {
 		eventId,
 		guestListIds: [...new Set(inputs.flatMap((input) => input?.guestListIds ?? []))],
-		guestListEmail: [...new Set(inputs.flatMap((input) => input?.guestListEmail ?? []))]
+		guestsData: [
+			...new Map(
+				inputs.flatMap((input) => input?.guestsData ?? []).map((guest) => [guest.email, guest])
+			).values()
+		]
 	};
 }
 

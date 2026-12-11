@@ -11,20 +11,22 @@
 	import UserPicker from '../manage/UserPicker.svelte';
 	import { Modal, Button, UserAvatar } from '#lib';
 	import { session } from '#stores/session.store.svelte.js';
-	import type { PersonSummary } from '../../services/types';
-	import { normalizeGuestEmail } from '../../services/eventRequests';
+	import type { GuestContact, PersonSummary } from '../../services/types';
+	import { normalizeGuestEmail, normalizeGuestPhone } from '../../services/eventRequests';
 
 	interface Props {
 		value: string[];
+		contacts?: GuestContact[];
 		/** Light text for dark themes */
 		dark?: boolean;
 	}
 
-	let { value = $bindable(), dark = false }: Props = $props();
+	let { value = $bindable(), contacts = $bindable([]), dark = false }: Props = $props();
 
 	let open = $state(false);
 	let dialogSession = 0;
 	let picked = $state<string[]>([]);
+	let pickedContacts = $state<GuestContact[]>([]);
 
 	// Shares the picker's cached list, so the row can show who's been picked
 	const usersStore = new FetchInvitableUsersStore();
@@ -54,6 +56,10 @@
 	const emailStore = new FindUserByEmailStore();
 	const me = $derived(session.user?.id);
 	let email = $state('');
+	let phoneNumber = $state('');
+	let phoneError = $state<string | null>(null);
+	let phoneField = $state<HTMLInputElement>();
+	const inputId = $props.id();
 	let looking = $state(false);
 	let note = $state<{ text: string; error: boolean } | null>(null);
 
@@ -66,8 +72,17 @@
 			note = { text: 'Enter a full email address, like jamie@example.com', error: true };
 			return false;
 		}
+		let phone: string | null;
+		try {
+			phone = normalizeGuestPhone(phoneNumber);
+		} catch (cause) {
+			phoneError = cause instanceof Error ? cause.message : 'Check the phone number.';
+			phoneField?.focus();
+			return false;
+		}
 		looking = true;
 		note = null;
+		phoneError = null;
 		try {
 			const { data, errors } = await emailStore.fetch({
 				variables: { emails: [...new Set([typed, normalized])] },
@@ -82,13 +97,22 @@
 			} else if (!user) {
 				const id = `email:${normalized}`;
 				if (!picked.includes(id)) picked = [...picked, id];
+				pickedContacts = [
+					...pickedContacts.filter((guest) => guest.email !== normalized),
+					{ email: normalized, phoneNumber: phone }
+				];
 				note = { text: `Added ${typed}`, error: false };
 				email = '';
+				phoneNumber = '';
 			} else {
 				if (!byEmail.some((u) => u.id === user.id)) byEmail = [...byEmail, user];
 				if (!picked.includes(user.id)) picked = [...picked, user.id];
-				note = { text: `Added ${user.firstname} ${user.lastname}`, error: false };
+				note = {
+					text: `Added ${user.firstname} ${user.lastname}.${phone ? ' LinkOp members use the phone number in their profile.' : ''}`,
+					error: false
+				};
 				email = '';
+				phoneNumber = '';
 			}
 			return true;
 		} catch {
@@ -105,7 +129,10 @@
 	function start() {
 		dialogSession++;
 		picked = [...value];
+		pickedContacts = contacts.map((guest) => ({ ...guest }));
 		email = '';
+		phoneNumber = '';
+		phoneError = null;
 		note = null;
 		open = true;
 	}
@@ -113,9 +140,10 @@
 	async function done() {
 		if (looking) return;
 		const attempt = dialogSession;
-		if (email.trim() && !(await addEmail())) return;
+		if ((email.trim() || phoneNumber.trim()) && !(await addEmail())) return;
 		if (!open || attempt !== dialogSession) return;
 		value = [...picked];
+		contacts = pickedContacts.filter((guest) => picked.includes(`email:${guest.email}`));
 		open = false;
 	}
 </script>
@@ -165,9 +193,14 @@
 >
 	{#if open}
 		<div class="space-y-4">
-			<div class="space-y-1.5">
+			<div class="space-y-2">
+				<label
+					for="{inputId}-email"
+					class="block text-sm font-medium {dark ? 'text-lk-white' : 'text-lk-black-900'}"
+					>Invite by email</label
+				>
 				<div class="flex gap-2">
-					<label
+					<div
 						class="flex min-w-0 flex-1 items-center gap-2 rounded-full border px-3.5 transition-colors {dark
 							? 'border-lk-white/15 bg-lk-white/10 text-lk-white focus-within:border-lk-white/40'
 							: 'border-lk-black-200 bg-lk-white text-lk-black-900 focus-within:border-lk-black-400'}"
@@ -176,7 +209,9 @@
 							<HugeiconsIcon icon={Mail01Icon} size={16} color="currentColor" strokeWidth={1.8} />
 						</span>
 						<input
+							id="{inputId}-email"
 							type="email"
+							autocomplete="email"
 							disabled={looking}
 							bind:value={email}
 							oninput={() => (note = null)}
@@ -187,18 +222,61 @@
 								}
 							}}
 							placeholder="Invite by email"
-							aria-label="Invite by email"
-							class="h-9 w-full border-0 bg-transparent p-0 text-sm focus:ring-0 focus:outline-none {dark
+							aria-invalid={!!note?.error}
+							aria-describedby={note ? `${inputId}-note` : undefined}
+							class="min-h-11 w-full border-0 bg-transparent p-0 text-base focus:ring-0 focus:outline-none {dark
 								? 'placeholder:text-lk-white/60'
 								: 'placeholder:text-lk-black-400'}"
 						/>
-					</label>
-					<Button variant="secondary" loading={looking} disabled={!email.trim()} onclick={addEmail}>
-						Add
-					</Button>
+					</div>
 				</div>
+				<label
+					for="{inputId}-phone"
+					class="block text-sm font-medium {dark ? 'text-lk-white' : 'text-lk-black-900'}"
+					>Phone number <span class="font-normal {muted}">(optional)</span></label
+				>
+				<p id="{inputId}-phone-help" class="text-xs {muted}">
+					For guests without a LinkOp account. Include a country code for SMS, like +233 20 123
+					4567.
+				</p>
+				<input
+					id="{inputId}-phone"
+					type="tel"
+					autocomplete="tel"
+					bind:this={phoneField}
+					bind:value={phoneNumber}
+					disabled={looking}
+					aria-invalid={!!phoneError}
+					aria-describedby={`${inputId}-phone-help${phoneError ? ` ${inputId}-phone-error` : ''}`}
+					oninput={() => (phoneError = null)}
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							addEmail();
+						}
+					}}
+					class="min-h-11 w-full rounded-full border px-3.5 text-base {dark
+						? 'border-lk-white/15 bg-lk-white/10 text-lk-white'
+						: 'border-lk-black-200 bg-lk-white text-lk-black-900'}"
+				/>
+				{#if phoneError}<p
+						id="{inputId}-phone-error"
+						role="alert"
+						class="text-xs {dark ? 'text-lk-white' : 'text-lk-red-600'}"
+					>
+						{phoneError}
+					</p>{/if}
+				<Button
+					variant="secondary"
+					fullWidth
+					size="lg"
+					loading={looking}
+					disabled={!email.trim() && !phoneNumber.trim()}
+					onclick={addEmail}>Add guest</Button
+				>
 				{#if note}
 					<p
+						id="{inputId}-note"
 						class="px-1 text-xs {note.error
 							? dark
 								? 'text-lk-white/75'
@@ -226,7 +304,15 @@
 								size="xs"
 								tone="grey"
 							/>
-							{person.email ?? `${person.firstname} ${person.lastname}`}
+							<span class="min-w-0 break-all"
+								>{person.email ?? `${person.firstname} ${person.lastname}`}
+								{#if person.id.startsWith('email:') && pickedContacts.find((guest) => guest.email === person.id.slice(6))?.phoneNumber}
+									<span class="block font-normal {muted}"
+										>{pickedContacts.find((guest) => guest.email === person.id.slice(6))
+											?.phoneNumber}</span
+									>
+								{/if}
+							</span>
 							<button
 								type="button"
 								onclick={() => (picked = picked.filter((id) => id !== person.id))}
@@ -245,9 +331,11 @@
 	{/if}
 
 	{#snippet footer()}
-		<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-		<Button variant="primary" loading={looking} onclick={done}>
-			{picked.length ? `Add ${picked.length}` : 'Done'}
-		</Button>
+		<div class="flex w-full flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+			<Button variant="secondary" size="lg" onclick={() => (open = false)}>Cancel</Button>
+			<Button variant="primary" size="lg" loading={looking} onclick={done}>
+				{picked.length ? `Add ${picked.length}` : 'Done'}
+			</Button>
+		</div>
 	{/snippet}
 </Modal>

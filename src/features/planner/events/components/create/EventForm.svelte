@@ -82,6 +82,7 @@
 			latitude: initial.latitude ?? null,
 			longitude: initial.longitude ?? null,
 			guestIds: initial.guestIds ?? [],
+			guestContacts: initial.guestContacts ?? [],
 			...draft?.values,
 			category:
 				draft?.values.category ??
@@ -547,7 +548,11 @@
 				</div>
 				{#if mode === 'create'}
 					<div class="py-3">
-						<InviteGuests bind:value={values.guestIds} {dark} />
+						<InviteGuests
+							bind:value={values.guestIds}
+							bind:contacts={values.guestContacts}
+							{dark}
+						/>
 					</div>
 				{/if}
 			</div>

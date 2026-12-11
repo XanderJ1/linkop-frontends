@@ -8,6 +8,7 @@ import {
 	inviteGuestInput,
 	invitees,
 	normalizeGuestEmail,
+	normalizeGuestPhone,
 	updateEventInput
 } from '../src/features/planner/events/services/eventRequests.ts';
 import { runMutation } from '../src/lib/helpers/mutation.ts';
@@ -795,10 +796,10 @@ test('create request carries category, UTC dates, and both kinds of guest in one
 	assert.equal(input.startDate, '2030-01-10T12:00:00.000Z');
 	assert.equal(input.endDate, '2030-01-10T13:00:00.000Z');
 	assert.deepEqual(input.guestIds, ['guest-id']);
-	assert.deepEqual(input.guestListEmail, ['guest@example.com']);
+	assert.deepEqual(input.guestsData, [{ email: 'guest@example.com', phoneNumber: null }]);
 	assert.deepEqual(invitees(values.guestIds), {
 		guestIds: ['guest-id'],
-		guestListEmail: ['guest@example.com']
+		guestsData: [{ email: 'guest@example.com', phoneNumber: null }]
 	});
 	assert.equal(input.eventLocation, undefined);
 	assert.deepEqual(createEventInput({ ...values, latitude: 0, longitude: 0 }).eventLocation, {
@@ -821,13 +822,14 @@ test('creation and later invitations retain system users and external emails in 
 	const invited = inviteGuestInput('event-id', selections);
 	assert.deepEqual(created.guestIds, ['system-user-1', 'system-user-2']);
 	assert.deepEqual(invited.guestListIds, created.guestIds);
-	assert.deepEqual(created.guestListEmail, ['external@example.com', 'second@example.com']);
-	assert.deepEqual(invited.guestListEmail, created.guestListEmail);
+	assert.deepEqual(created.guestsData, [
+		{ email: 'external@example.com', phoneNumber: null },
+		{ email: 'second@example.com', phoneNumber: null }
+	]);
+	assert.deepEqual(invited.guestsData, created.guestsData);
 	for (const input of [created, invited]) {
-		assert.deepEqual(JSON.parse(JSON.stringify({ input })).input.guestListEmail, [
-			'external@example.com',
-			'second@example.com'
-		]);
+		assert.deepEqual(JSON.parse(JSON.stringify({ input })).input.guestsData, created.guestsData);
+		assert.equal('guestListEmail' in input, false);
 	}
 });
 
@@ -835,12 +837,12 @@ test('email-only invitations send an empty system list; system-only invitations 
 	assert.deepEqual(inviteGuestInput('event-id', ['email: external@example.com ']), {
 		eventId: 'event-id',
 		guestListIds: [],
-		guestListEmail: ['external@example.com']
+		guestsData: [{ email: 'external@example.com', phoneNumber: null }]
 	});
 	assert.deepEqual(inviteGuestInput('event-id', ['user-id']), {
 		eventId: 'event-id',
 		guestListIds: ['user-id'],
-		guestListEmail: []
+		guestsData: []
 	});
 	assert.equal(normalizeGuestEmail(' Mixed.Case@Example.com '), 'mixed.case@example.com');
 	assert.equal(normalizeGuestEmail('invalid'), null);
@@ -852,6 +854,70 @@ test('email-only invitations send an empty system list; system-only invitations 
 		() => inviteGuestInput('event-id', ['user-id', 'email:invalid']),
 		/valid email address/
 	);
+});
+
+test('external guest phone numbers travel with their email in creation and later invitations', () => {
+	const guestIds = [
+		'system-user',
+		'email:Guest@Example.com',
+		'email:guest@example.com',
+		'email:other@example.com'
+	];
+	const guestContacts = [
+		{ email: ' GUEST@Example.com ', phoneNumber: ' +233 (20) 123-4567 ' },
+		{ email: 'removed@example.com', phoneNumber: 'not sent or validated' },
+		{ email: 'other@example.com', phoneNumber: '   ' }
+	];
+	const expected = [
+		{ email: 'guest@example.com', phoneNumber: '+233201234567' },
+		{ email: 'other@example.com', phoneNumber: null }
+	];
+	const created = createEventInput({ ...values, guestIds, guestContacts });
+	const invited = inviteGuestInput('event-id', guestIds, guestContacts);
+	assert.deepEqual(created.guestsData, expected);
+	assert.deepEqual(invited.guestsData, expected);
+	assert.deepEqual(created.guestIds, ['system-user']);
+	assert.deepEqual(invited.guestListIds, ['system-user']);
+	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
+	for (const [name, input] of [
+		['CreateEventInput', created],
+		['InviteGuestInput', invited]
+	] as const) {
+		const type = schema.getType(name);
+		assert.ok(isInputType(type));
+		assert.deepEqual(coerceInputValue(input, type), JSON.parse(JSON.stringify(input)));
+	}
+	// Old drafts have only email selections; phone remains optional.
+	assert.deepEqual(createEventInput(values).guestsData, [
+		{ email: 'guest@example.com', phoneNumber: null }
+	]);
+});
+
+test('optional SMS numbers require an explicit country code and retain all digits', () => {
+	assert.equal(normalizeGuestPhone(''), null);
+	assert.equal(normalizeGuestPhone('   '), null);
+	assert.equal(normalizeGuestPhone(' +1 (202) 555-0123 '), '+12025550123');
+	assert.equal(normalizeGuestPhone('+233 20 123 4567'), '+233201234567');
+	for (const phoneNumber of [
+		'0201234567',
+		'+0123456789',
+		'+123',
+		'+1234567890123456',
+		'+233letters',
+		'++233201234567',
+		'+23320/1234567'
+	]) {
+		assert.throws(() => normalizeGuestPhone(phoneNumber), /country code/);
+		assert.throws(
+			() =>
+				inviteGuestInput(
+					'event-id',
+					['email:guest@example.com'],
+					[{ email: 'guest@example.com', phoneNumber }]
+				),
+			/country code/
+		);
+	}
 });
 
 test('email-only guests render and export without a linked user or user id', () => {
@@ -1005,14 +1071,19 @@ test('uninviting maps user IDs and saved emails separately, never using the gues
 	assert.deepEqual(uninviteGuestInput('event-id', { ...emailGuest, userid: 'user-id' }), {
 		eventId: 'event-id',
 		guestListIds: ['user-id'],
-		guestListEmail: []
+		guestsData: []
 	});
 	assert.deepEqual(uninviteGuestInput('event-id', emailGuest), {
 		eventId: 'event-id',
 		guestListIds: [],
-		guestListEmail: ['Guest@Example.com']
+		guestsData: [{ email: 'Guest@Example.com', phoneNumber: null }]
 	});
 	assert.equal(uninviteGuestInput('event-id', { ...emailGuest, guestDetails: null }), null);
+	const contact = { email: 'Guest@Example.com', phoneNumber: ' +233 20 123 4567 ' };
+	assert.deepEqual(
+		uninviteGuestsInput('event-id', [{ ...emailGuest, guestDetails: contact }])?.guestsData,
+		[contact]
+	);
 });
 
 test('guest removal only reports success after a fresh guest list confirms removal', async () => {
@@ -1064,7 +1135,7 @@ test('bulk removal sends registered users and email guests together in one reque
 	assert.deepEqual(uninviteGuestsInput('event-id', guests), {
 		eventId: 'event-id',
 		guestListIds: ['user-id'],
-		guestListEmail: ['Guest@Example.com']
+		guestsData: [{ email: 'Guest@Example.com', phoneNumber: null }]
 	});
 	let calls = 0;
 	const outcome = await removeGuestsFromEvent('event-id', guests, {

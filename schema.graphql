@@ -793,7 +793,7 @@ input DeleteEventInput {
 input InviteGuestInput {
   eventId: UUID!
   guestListIds: [UUID!]!
-  guestListEmail: [String!]
+  guestsData: [guestDataInput!]
 }
 
 input RemoveGuestsInput {
@@ -804,7 +804,7 @@ input RemoveGuestsInput {
 input UnInviteGuestsInput {
   eventId: UUID!
   guestListIds: [UUID!]!
-  guestListEmail: [String!]
+  guestsData: [guestDataInput!]
 }
 
 input UpdateEventInput {
@@ -827,7 +827,7 @@ input CreateEventInput {
   endDate: DateTime!
   imageUrl: String!
   location: String!
-  guestListEmail: [String!]
+  guestsData: [guestDataInput!]
   guestIds: [UUID!]
   category: Category!
   eventLocation: eventLocationDtoInput
@@ -1072,4 +1072,9 @@ input EventLocationInput {
   id: UUID!
   latitude: Float!
   longitude: Float!
+}
+
+input guestDataInput {
+  email: String!
+  phoneNumber: String
 }
