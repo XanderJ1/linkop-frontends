@@ -31,7 +31,11 @@ query FetchEvent($id: UUID!) {
 				id
 				userid
 				isSystemUser
-				email
+				guestDetails {
+					name
+					email
+					phoneNumber
+				}
 				status
 				invitedAt
 				user {

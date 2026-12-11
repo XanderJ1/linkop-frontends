@@ -61,7 +61,7 @@
 	<form id={formId} onsubmit={send} class="space-y-4" aria-busy={sending}>
 		<p class="text-sm text-lk-black-500">
 			{recipientCount
-				? `Send to ${recipientCount} ${recipientCount === 1 ? 'guest' : 'guests'} with pending or accepted invitations. Guests with an email address receive email updates; members also get an in-app notification. SMS is available for members with a phone number when enabled by the server.`
+				? `Send to ${recipientCount} ${recipientCount === 1 ? 'guest' : 'guests'} with pending or accepted invitations. Guests with an email address receive email updates; members also get an in-app notification. SMS is available for recipients with a phone number when enabled by the server.`
 				: 'Updates need at least one guest with a pending or accepted invitation.'}
 		</p>
 		<div class="space-y-2">

@@ -1,9 +1,7 @@
 import type { AcceptGuestEventInput } from '$houdini/graphql/inputs';
 
 export type GuestInvitationLink =
-	| { kind: 'account' }
-	| { kind: 'invalid'; message: string }
-	| { kind: 'guest'; input: AcceptGuestEventInput };
+	{ kind: 'account' } | { kind: 'invalid'; message: string } | { kind: 'guest'; token: string };
 
 export function isGuestInvitationLink(url: {
 	pathname: string;
@@ -26,7 +24,18 @@ export function readGuestInvitation(eventId: string, query: URLSearchParams): Gu
 		};
 	}
 	// URLSearchParams already decoded the query. Keep the token opaque and unchanged.
-	return { kind: 'guest', input: { eventId, token: tokens[0] } };
+	return { kind: 'guest', token: tokens[0] };
+}
+
+export const MAX_GUEST_NAME_LENGTH = 200;
+
+/** The token identifies the event and guest; the new API accepts their display name. */
+export function guestAcceptanceInput(name: string, token: string): AcceptGuestEventInput {
+	const trimmed = name.trim();
+	if (!trimmed) throw new Error('Enter your name so the host knows who is attending.');
+	if (trimmed.length > MAX_GUEST_NAME_LENGTH)
+		throw new Error(`Keep your name to ${MAX_GUEST_NAME_LENGTH} characters or fewer.`);
+	return { name: trimmed, token };
 }
 
 export interface GuestAcceptanceOutcome {

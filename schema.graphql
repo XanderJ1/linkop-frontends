@@ -277,9 +277,9 @@ input GuestContextFilterInput {
   id: UuidOperationFilterInput
   user: UserContextFilterInput
   userid: UuidOperationFilterInput
-  email: StringOperationFilterInput
   eventContextId: UuidOperationFilterInput
   eventContext: EventContextFilterInput
+  guestDetails: ExternalGuestDetailsFilterInput
   status: StatusOperationFilterInput
   invitedAt: DateTimeOperationFilterInput
   respondedAt: DateTimeOperationFilterInput
@@ -290,9 +290,9 @@ input GuestContextSortInput {
   id: SortEnumType
   user: UserContextSortInput
   userid: SortEnumType
-  email: SortEnumType
   eventContextId: SortEnumType
   eventContext: EventContextSortInput
+  guestDetails: ExternalGuestDetailsSortInput
   status: SortEnumType
   invitedAt: SortEnumType
   respondedAt: SortEnumType
@@ -605,6 +605,14 @@ input EventLocationSortInput {
   longitude: SortEnumType
 }
 
+input ExternalGuestDetailsFilterInput {
+  and: [ExternalGuestDetailsFilterInput!]
+  or: [ExternalGuestDetailsFilterInput!]
+  name: StringOperationFilterInput
+  email: StringOperationFilterInput
+  phoneNumber: StringOperationFilterInput
+}
+
 input StatusOperationFilterInput {
   eq: Status
   neq: Status
@@ -615,6 +623,12 @@ input StatusOperationFilterInput {
 input BooleanOperationFilterInput {
   eq: Boolean
   neq: Boolean
+}
+
+input ExternalGuestDetailsSortInput {
+  name: SortEnumType
+  email: SortEnumType
+  phoneNumber: SortEnumType
 }
 
 """Information about pagination in a connection."""
@@ -757,7 +771,7 @@ input FloatOperationFilterInput {
 }
 
 input AcceptGuestEventInput {
-  eventId: UUID!
+  name: String!
   token: String!
 }
 
@@ -974,9 +988,9 @@ type GuestContext {
   id: UUID!
   user: UserContext
   userid: UUID
-  email: String
   eventContextId: UUID!
   eventContext: EventContext!
+  guestDetails: ExternalGuestDetails
   status: Status!
   invitedAt: DateTime!
   respondedAt: DateTime!
@@ -1025,6 +1039,12 @@ enum Status {
 enum Role {
   ADMIN
   USER
+}
+
+type ExternalGuestDetails {
+  name: String
+  email: String
+  phoneNumber: String
 }
 
 type EventLocation {

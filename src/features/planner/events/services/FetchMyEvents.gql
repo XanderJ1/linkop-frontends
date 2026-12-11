@@ -18,7 +18,11 @@ query FetchMyEvents {
 				status
 				userid
 				isSystemUser
-				email
+				guestDetails {
+					name
+					email
+					phoneNumber
+				}
 				user {
 					id
 					firstname

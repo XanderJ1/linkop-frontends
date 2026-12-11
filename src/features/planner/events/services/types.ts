@@ -14,18 +14,28 @@ export interface GuestSummary {
 	id: string;
 	status: GuestStatus | string;
 	userid?: string | null;
-	email?: string | null;
+	guestDetails?: {
+		name?: string | null;
+		email?: string | null;
+		phoneNumber?: string | null;
+	} | null;
 	isSystemUser: boolean;
 	invitedAt?: string;
 	user?: PersonSummary | null;
 }
 
 export function guestEmail(guest: GuestSummary): string {
-	return guest.email?.trim() || guest.user?.email?.trim() || '';
+	return guest.guestDetails?.email?.trim() || guest.user?.email?.trim() || '';
+}
+
+export function guestPhone(guest: GuestSummary): string {
+	return guest.guestDetails?.phoneNumber?.trim() || '';
 }
 
 export function guestName(guest: GuestSummary, showEmail = true): string {
-	const name = guest.user ? `${guest.user.firstname} ${guest.user.lastname}`.trim() : '';
+	const name = guest.user
+		? `${guest.user.firstname} ${guest.user.lastname}`.trim()
+		: guest.guestDetails?.name?.trim();
 	return name || (showEmail ? guestEmail(guest) : '') || 'Guest';
 }
 

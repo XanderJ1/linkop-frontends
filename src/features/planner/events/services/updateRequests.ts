@@ -13,5 +13,5 @@ export function sendUpdateInput(eventId: string, message: string): SendUpdateInp
 	if (!trimmed) throw new Error('Write an update before sending.');
 	if (trimmed.length > MAX_UPDATE_LENGTH)
 		throw new Error(`Keep your update to ${MAX_UPDATE_LENGTH} characters or fewer.`);
-	return { eventId, templateName: 'sendUpdateTemplate', message: trimmed };
+	return { eventId, templateName: 'eventNoticeTemplate', message: trimmed };
 }

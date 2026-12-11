@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { buildSchema, coerceInputValue, isInputType, parse, validate } from 'graphql';
+import { buildSchema, coerceInputValue, isInputType, parse, validate, visit } from 'graphql';
 import {
 	createEventInput,
 	inviteGuestInput,
@@ -32,6 +32,7 @@ import { saveVerifiedProfile } from '../src/stores/profileRequests.ts';
 import {
 	addTemplateInput,
 	defaultTemplateVariable,
+	TEMPLATE_NAMES,
 	savedTemplateMappings,
 	templatePlaceholders,
 	templatePreviewDocument,
@@ -50,6 +51,8 @@ import {
 } from '../src/features/planner/events/services/updateRequests.ts';
 import {
 	guestAcceptanceOutcome,
+	guestAcceptanceInput,
+	MAX_GUEST_NAME_LENGTH,
 	isGuestInvitationLink,
 	readGuestInvitation
 } from '../src/features/planner/events/services/guestInvitation.ts';
@@ -61,6 +64,7 @@ import {
 } from '../src/features/planner/events/services/guestRequests.ts';
 import {
 	guestEmail,
+	guestPhone,
 	guestName,
 	guestPeople,
 	goingCount
@@ -623,6 +627,7 @@ test('template contracts respect backend placeholder syntax, casing, and explici
 	assert.equal(defaultTemplateVariable('{Event.Name}'), 'Event.Name');
 	assert.equal(defaultTemplateVariable('{EventUrl}'), 'Event.AcceptUrl');
 	assert.equal(defaultTemplateVariable('{InviteGuestsUrl}'), 'Event.ManageUrl');
+	assert.equal(defaultTemplateVariable('{Title}'), 'Notification.Title');
 	assert.equal(defaultTemplateVariable('{eventname}'), '');
 	assert.deepEqual(addTemplateInput('custom', '<p>Static content</p>', {}).contract, []);
 	assert.deepEqual(
@@ -634,6 +639,20 @@ test('template contracts respect backend placeholder syntax, casing, and explici
 	assert.throws(() => addTemplateInput('custom', '{EventName}', { '{EventName}': '' }));
 	assert.throws(() => addTemplateInput('  ', '<p>Hello</p>', {}));
 	assert.throws(() => addTemplateInput('custom', ' \n\t ', {}));
+});
+
+test('template suggestions follow the backend shared notice and removal names', () => {
+	assert.deepEqual(
+		TEMPLATE_NAMES.map(({ value }) => value),
+		['inviteTemplate', 'eventNoticeTemplate', 'createEventTemplate', 'removeTemplate']
+	);
+	assert.deepEqual(
+		addTemplateInput('eventNoticeTemplate', '<h1>{Title}</h1><p>{Message}</p>', {}).contract,
+		[
+			{ key: '{Title}', value: 'Notification.Title' },
+			{ key: '{Message}', value: 'Notification.Message' }
+		]
+	);
 });
 
 test('email previews use sample values, HTML-encode replacements, and restrict pasted content', () => {
@@ -653,7 +672,7 @@ test('event updates use the backend template and preserve plain-text message con
 	const message = '  Venue changed.\nBring <water> & a jacket.  ';
 	assert.deepEqual(sendUpdateInput(invitationEventId, message), {
 		eventId: invitationEventId,
-		templateName: 'sendUpdateTemplate',
+		templateName: 'eventNoticeTemplate',
 		message: 'Venue changed.\nBring <water> & a jacket.'
 	});
 	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
@@ -689,22 +708,25 @@ test('update recipient counts exclude declined, cancelled, and unknown guest sta
 	assert.equal(updateRecipientCount([{ status: 'DECLINED' }, { status: 'CANCELLED' }]), 0);
 });
 
-test('email invitation URLs map the event path and opaque query token to GraphQL input', () => {
+test('email invitation URLs retain an opaque token and acceptance sends the name without an event ID', () => {
 	const token = 'opaque-token_123+/%2B=';
 	const url = new URL(`https://linkop.example/events/${invitationEventId}/accept`);
 	url.searchParams.set('token', token);
 	assert.equal(isGuestInvitationLink(url), true);
 	assert.deepEqual(readGuestInvitation(invitationEventId, url.searchParams), {
 		kind: 'guest',
-		input: { eventId: invitationEventId, token }
+		token
 	});
 	const schema = buildSchema(readFileSync('schema.graphql', 'utf8'));
 	const type = schema.getType('AcceptGuestEventInput');
 	assert.ok(isInputType(type));
-	assert.deepEqual(coerceInputValue({ eventId: invitationEventId, token }, type), {
-		eventId: invitationEventId,
-		token
-	});
+	const input = guestAcceptanceInput('  Zoë 李  ', token);
+	assert.deepEqual(input, { name: 'Zoë 李', token });
+	assert.deepEqual(coerceInputValue(input, type), input);
+	assert.equal('eventId' in input, false);
+	for (const name of ['', '   ', 'x'.repeat(MAX_GUEST_NAME_LENGTH + 1)])
+		assert.throws(() => guestAcceptanceInput(name, token));
+	assert.equal(guestAcceptanceInput('李', token).name, '李');
 });
 
 test('account invitations keep their existing flow while malformed token links never become account RSVPs', () => {
@@ -837,14 +859,14 @@ test('email-only guests render and export without a linked user or user id', () 
 		id: 'email-guest',
 		userid: null,
 		user: null,
-		email: 'guest@example.com',
+		guestDetails: { name: null, email: 'guest@example.com', phoneNumber: null },
 		isSystemUser: false,
 		status: 'PENDING'
 	};
 	const registeredGuest = {
 		id: 'registered-guest',
 		userid: 'user-id',
-		email: null,
+		guestDetails: null,
 		isSystemUser: true,
 		status: 'ACCEPTED',
 		user: { id: 'user-id', firstname: 'Jamie', lastname: 'Lee', email: 'jamie@example.com' }
@@ -854,7 +876,24 @@ test('email-only guests render and export without a linked user or user id', () 
 	assert.equal(guestName(emailGuest, false), 'Guest');
 	assert.equal(guestName(registeredGuest), 'Jamie Lee');
 	assert.equal(guestEmail(registeredGuest), 'jamie@example.com');
-	assert.equal(guestName({ ...emailGuest, email: null }), 'Guest');
+	assert.equal(guestName({ ...emailGuest, guestDetails: null }), 'Guest');
+	const namedGuest = {
+		...emailGuest,
+		guestDetails: {
+			name: '  Zoë 李  ',
+			email: 'guest@example.com',
+			phoneNumber: ' +233 20 000 0000 '
+		}
+	};
+	assert.equal(guestName(namedGuest), 'Zoë 李');
+	assert.equal(guestName(namedGuest, false), 'Zoë 李');
+	assert.equal(guestPhone(namedGuest), '+233 20 000 0000');
+	assert.equal(guestPhone(emailGuest), '');
+	assert.equal(guestPhone(registeredGuest), '');
+	assert.equal(
+		guestName({ ...emailGuest, guestDetails: { name: '  ', email: 'guest@example.com' } }),
+		'guest@example.com'
+	);
 	const event = { guests: [emailGuest, registeredGuest] };
 	assert.deepEqual(guestPeople(event), [registeredGuest.user]);
 	assert.equal(goingCount(event), 1);
@@ -928,7 +967,7 @@ const emailGuest = {
 	id: 'guest-row-id',
 	userid: null,
 	user: null,
-	email: 'Guest@Example.com',
+	guestDetails: { name: 'External guest', email: 'Guest@Example.com', phoneNumber: null },
 	isSystemUser: false,
 	status: 'PENDING'
 };
@@ -973,7 +1012,7 @@ test('uninviting maps user IDs and saved emails separately, never using the gues
 		guestListIds: [],
 		guestListEmail: ['Guest@Example.com']
 	});
-	assert.equal(uninviteGuestInput('event-id', { ...emailGuest, email: null }), null);
+	assert.equal(uninviteGuestInput('event-id', { ...emailGuest, guestDetails: null }), null);
 });
 
 test('guest removal only reports success after a fresh guest list confirms removal', async () => {
@@ -1020,7 +1059,7 @@ test('guest removal only reports success after a fresh guest list confirms remov
 });
 
 test('bulk removal sends registered users and email guests together in one request', async () => {
-	const registered = { ...emailGuest, id: 'registered-row', userid: 'user-id', email: null };
+	const registered = { ...emailGuest, id: 'registered-row', userid: 'user-id', guestDetails: null };
 	const guests = [emailGuest, registered, emailGuest];
 	assert.deepEqual(uninviteGuestsInput('event-id', guests), {
 		eventId: 'event-id',
@@ -1043,7 +1082,11 @@ test('bulk removal sends registered users and email guests together in one reque
 });
 
 test('partial bulk removal returns only confirmed removals', async () => {
-	const otherGuest = { ...emailGuest, id: 'other-row', email: 'other@example.com' };
+	const otherGuest = {
+		...emailGuest,
+		id: 'other-row',
+		guestDetails: { ...emailGuest.guestDetails, email: 'other@example.com' }
+	};
 	const outcome = await removeGuestsFromEvent('event-id', [emailGuest, otherGuest], {
 		remove: async () => ({ ok: true, message: 'Saved' }),
 		remainingGuestIds: async () => [otherGuest.id, 'unselected-guest']
@@ -1054,7 +1097,10 @@ test('partial bulk removal returns only confirmed removals', async () => {
 });
 
 test('empty or incomplete bulk selections never send a partial deletion request', async () => {
-	for (const guests of [[], [emailGuest, { ...emailGuest, id: 'missing-details', email: null }]]) {
+	for (const guests of [
+		[],
+		[emailGuest, { ...emailGuest, id: 'missing-details', guestDetails: null }]
+	]) {
 		const outcome = await removeGuestsFromEvent('event-id', guests, {
 			remove: async () => {
 				assert.fail('Do not delete an incomplete selection');
@@ -1337,6 +1383,17 @@ test('template mutations use registered fields and accept either backend update 
 			assert.deepEqual(validate(schema, document), []);
 		}
 	}
+});
+
+test('public event queries keep external guest contact details out of the selection', () => {
+	const fields: string[] = [];
+	visit(parse(readFileSync('src/features/planner/events/services/FetchEventPublic.gql', 'utf8')), {
+		Field(node) {
+			fields.push(node.name.value);
+		}
+	});
+	for (const field of ['guestDetails', 'email', 'phoneNumber'])
+		assert.equal(fields.includes(field), false);
 });
 
 test('every GraphQL operation matches the saved backend contract', () => {

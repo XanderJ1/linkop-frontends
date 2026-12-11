@@ -86,11 +86,9 @@ export const TEMPLATE_VARIABLES = [
 
 export const TEMPLATE_NAMES = [
 	{ value: 'inviteTemplate', label: 'Guest invitations' },
-	{ value: 'sendUpdateTemplate', label: 'Event updates' },
-	{ value: 'sendReminderTemplate', label: 'Scheduled event reminders' },
+	{ value: 'eventNoticeTemplate', label: 'Event updates and scheduled reminders' },
 	{ value: 'createEventTemplate', label: 'Event creation confirmation' },
-	{ value: 'removeTemplate', label: 'Guest removal' },
-	{ value: 'removeGroupTemplate', label: 'Group removal' }
+	{ value: 'removeTemplate', label: 'Individual and group guest removal' }
 ] as const;
 
 export type TemplateMappings = Record<string, string>;
@@ -108,7 +106,9 @@ export function defaultTemplateVariable(placeholder: string): string {
 			? 'Event.AcceptUrl'
 			: placeholder === '{InviteGuestsUrl}'
 				? 'Event.ManageUrl'
-				: '';
+				: placeholder === '{Title}'
+					? 'Notification.Title'
+					: '';
 	return (
 		alias ||
 		TEMPLATE_VARIABLES.find(

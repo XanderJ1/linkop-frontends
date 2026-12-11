@@ -110,7 +110,7 @@
 				>
 				<p id="{formId}-name-help" class="text-sm text-lk-black-500">
 					Choose a known name or enter your own. Invitations use <code>inviteTemplate</code>; event
-					updates use <code>sendUpdateTemplate</code>.
+					updates and reminders use <code>eventNoticeTemplate</code>.
 				</p>
 				<input
 					id="{formId}-name"

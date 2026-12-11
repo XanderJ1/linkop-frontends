@@ -20,6 +20,7 @@
 	import { copyEventLink } from '../../services/share';
 	import {
 		guestEmail,
+		guestPhone,
 		guestName,
 		type EventSummary,
 		type GuestSummary
@@ -118,7 +119,9 @@
 		const q = search.trim().toLowerCase();
 		return event.guests
 			.filter(matches[filter])
-			.filter((g) => !q || `${guestName(g)} ${guestEmail(g)}`.toLowerCase().includes(q));
+			.filter(
+				(g) => !q || `${guestName(g)} ${guestEmail(g)} ${guestPhone(g)}`.toLowerCase().includes(q)
+			);
 	});
 	const selectableShown = $derived(shown.filter((guest) => uninviteGuestInput(event.id, guest)));
 	const selectedShownCount = $derived(
@@ -162,10 +165,11 @@
 		};
 		const cell = (v: string) => `"${v.replaceAll('"', '""')}"`;
 		const rows = [
-			['Name', 'Email', 'Status', 'Invited'],
+			['Name', 'Email', 'Phone', 'Status', 'Invited'],
 			...event.guests.map((g) => [
 				guestName(g),
 				guestEmail(g),
+				guestPhone(g),
 				STATUS[g.status] ?? g.status,
 				g.invitedAt ? new Date(g.invitedAt).toLocaleString() : ''
 			])
@@ -360,9 +364,12 @@
 						/>
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-sm font-medium text-lk-black-900">{guestName(guest)}</p>
-							{#if guest.user && guestEmail(guest)}
+							{#if (guest.user || guest.guestDetails?.name?.trim()) && guestEmail(guest)}
 								<p class="truncate text-xs text-lk-black-400">{guestEmail(guest)}</p>
 							{/if}
+							{#if guestPhone(guest)}<p class="truncate text-xs text-lk-black-400">
+									{guestPhone(guest)}
+								</p>{/if}
 							<div class="mt-1 sm:hidden"><GuestStatusBadge status={guest.status} /></div>
 						</div>
 						{#if guest.invitedAt}
