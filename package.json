@@ -9,7 +9,7 @@
 		"preview": "vite preview",
 		"generate": "houdini generate",
 		"pull-schema": "node scripts/pull-schema.mjs",
-		"test": "node --test tests/backend.test.ts",
+		"test": "node --test tests/backend.test.ts tests/schema.test.mjs",
 		"check:api": "node scripts/check-api.mjs",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

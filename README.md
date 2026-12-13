@@ -71,4 +71,6 @@ npm run pull-schema   # Refresh schema.graphql from the configured backend
 npm run generate      # Regenerate Houdini after schema or GraphQL changes
 ```
 
-Schema pulling removes HotChocolate's reserved schema-search helper types before code generation. It never modifies the backend. Check that the API URL points to the intended environment before pulling.
+Schema pulling uses introspection during development and removes HotChocolate's reserved schema-search helper types before code generation. Hot Chocolate disables introspection outside Development by default. When the API returns HC0046, both pull-schema and check:api use its supported `/graphql/schema.graphql` download instead. Other failures (including authentication and network errors) stop the command; failed pulls leave the saved schema unchanged. It never modifies the backend. Check that the API URL points to the intended environment before pulling.
+
+The deployed schema can also be downloaded directly from https://api-linkop.duckdns.org/graphql/schema.graphql. Frontend developers can run `pnpm run pull-schema`, `pnpm run generate`, then `pnpm run check:api` against the production API without a local backend. The temporary ignored `.env.local` production override takes precedence over `.env`; removing it restores the localhost settings.

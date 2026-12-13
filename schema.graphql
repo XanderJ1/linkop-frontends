@@ -38,9 +38,6 @@ directive @listSize(
   requireOneSlicingArgument: Boolean = true
 ) on FIELD_DEFINITION
 
-"""The `Upload` scalar type represents a file upload."""
-scalar Upload
-
 type Query {
   name: String!
   events(
@@ -232,6 +229,452 @@ type Mutation {
   deleteUser(input: DeleteUserInput!): CallResult!
 }
 
+type CallResult {
+  success: Boolean!
+  message: String
+  code: Int!
+}
+
+type CallResultOfEventContext {
+  success: Boolean!
+  message: String
+  result: EventContext
+  code: Int!
+}
+
+type CallResultOfReminderContext {
+  success: Boolean!
+  message: String
+  result: ReminderContext
+  code: Int!
+}
+
+type CallResultOfString {
+  success: Boolean!
+  message: String
+  result: String
+  code: Int!
+}
+
+type EventContext {
+  id: UUID!
+  creator: UserContext!
+  creatorId: UUID!
+  guests: [GuestContext!]!
+  eventName: String!
+  eventDescription: String!
+  eventStartDate: DateTime!
+  eventEndDate: DateTime!
+  capacity: Int!
+  eventLocation: EventLocation
+  eventLocationId: UUID
+  locationName: String!
+  pictureUrl: String!
+  calendarUrl: String!
+  category: Category!
+  privacy: Privacy!
+}
+
+type EventLocation {
+  id: UUID!
+  latitude: Float!
+  longitude: Float!
+}
+
+"""A connection to a list of items."""
+type EventsConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [EventsEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [EventContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type EventsEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: EventContext!
+}
+
+"""A connection to a list of items."""
+type EventsNearMeConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [EventsNearMeEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [EventContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type EventsNearMeEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: EventContext!
+}
+
+type ExternalGuestDetails {
+  name: String
+  email: String
+  phoneNumber: String
+}
+
+"""A connection to a list of items."""
+type FetchNotificationsConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [FetchNotificationsEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [NotificationContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type FetchNotificationsEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: NotificationContext!
+}
+
+"""A connection to a list of items."""
+type FetchUsersConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [FetchUsersEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [UserContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type FetchUsersEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: UserContext!
+}
+
+type GuestContext {
+  id: UUID!
+  user: UserContext
+  userid: UUID
+  eventContextId: UUID!
+  eventContext: EventContext!
+  guestDetails: ExternalGuestDetails
+  status: Status!
+  invitedAt: DateTime!
+  respondedAt: DateTime!
+  isSystemUser: Boolean!
+}
+
+"""A connection to a list of items."""
+type GuestListConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [GuestListEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [GuestContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type GuestListEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: GuestContext!
+}
+
+"""A connection to a list of items."""
+type InvitedEventsConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [InvitedEventsEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [EventContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type InvitedEventsEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: EventContext!
+}
+
+type KeyValuePairOfStringAndString {
+  key: String!
+  value: String!
+}
+
+"""A connection to a list of items."""
+type MyEventsConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [MyEventsEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [EventContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type MyEventsEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: EventContext!
+}
+
+"""A connection to a list of items."""
+type MyRemindersConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [MyRemindersEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [ReminderContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type MyRemindersEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: ReminderContext!
+}
+
+type NotificationContext {
+  id: UUID!
+  title: String!
+  message: String!
+  creator: UserContext!
+  creatorId: UUID!
+}
+
+"""Information about pagination in a connection."""
+type PageInfo {
+  """
+  Indicates whether more edges exist following the set defined by the clients arguments.
+  """
+  hasNextPage: Boolean!
+
+  """
+  Indicates whether more edges exist prior the set defined by the clients arguments.
+  """
+  hasPreviousPage: Boolean!
+
+  """When paginating backwards, the cursor to continue."""
+  startCursor: String
+
+  """When paginating forwards, the cursor to continue."""
+  endCursor: String
+}
+
+type ReminderContext {
+  id: UUID!
+  eventContext: EventContext!
+  eventContextId: UUID!
+  title: String!
+  description: String!
+  createdAt: DateTime!
+  alertTime: [DateTime!]!
+  isCompleted: Boolean!
+  updatedAt: DateTime!
+}
+
+"""A connection to a list of items."""
+type RemindersConnection {
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """A list of edges."""
+  edges: [RemindersEdge!]
+
+  """A flattened list of the nodes."""
+  nodes: [ReminderContext!]
+
+  """Identifies the total count of items in the connection."""
+  totalCount: Int!
+}
+
+"""An edge in a connection."""
+type RemindersEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of the edge."""
+  node: ReminderContext!
+}
+
+type TemplateContext {
+  id: UUID!
+  name: String!
+  template: String!
+  creator: UserContext!
+  creatorId: UUID!
+  contract: [KeyValuePairOfStringAndString!]!
+}
+
+type UserContext {
+  id: UUID!
+  keycloakSub: String!
+  firstname: String!
+  lastname: String!
+  email: String!
+  role: Role!
+  phoneNumber: String
+  profilePictureUrl: String
+  created_at: DateTime!
+  updated_at: DateTime!
+}
+
+type UserNotification {
+  id: UUID!
+  recipientId: UUID!
+  recipient: UserContext!
+  notificationId: UUID!
+  notification: NotificationContext!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+input AcceptEventInput {
+  eventId: UUID!
+}
+
+input AcceptGuestEventInput {
+  name: String!
+  token: String!
+}
+
+input AddTemplateInput {
+  name: String!
+  content: String!
+  contract: [KeyValuePairOfStringAndStringInput!]!
+}
+
+input BooleanOperationFilterInput {
+  eq: Boolean
+  neq: Boolean
+}
+
+input CategoryOperationFilterInput {
+  eq: Category
+  neq: Category
+  in: [Category!]
+  nin: [Category!]
+}
+
+input CreateEventInput {
+  name: String!
+  description: String!
+  startDate: DateTime!
+  endDate: DateTime!
+  imageUrl: String!
+  location: String!
+  guestsData: [guestDataInput!]
+  guestIds: [UUID!]
+  category: Category!
+  eventLocation: eventLocationDtoInput
+  privacy: Privacy!
+}
+
+input createReminderInput {
+  eventId: UUID!
+  title: String!
+  description: String!
+  alertTimes: [DateTime!]!
+}
+
+input currentLocationInput {
+  location: EventLocationInput!
+}
+
+input DateTimeOperationFilterInput {
+  eq: DateTime
+  neq: DateTime
+  in: [DateTime]
+  nin: [DateTime]
+  gt: DateTime
+  ngt: DateTime
+  gte: DateTime
+  ngte: DateTime
+  lt: DateTime
+  nlt: DateTime
+  lte: DateTime
+  nlte: DateTime
+}
+
+input DeleteEventInput {
+  eventId: UUID!
+}
+
+input deleteReminderInput {
+  reminderId: UUID!
+}
+
+input DeleteTemplateInput {
+  templateId: UUID!
+}
+
+input DeleteUserInput {
+  userId: UUID!
+}
+
 input EventContextFilterInput {
   and: [EventContextFilterInput!]
   or: [EventContextFilterInput!]
@@ -271,6 +714,68 @@ input EventContextSortInput {
   privacy: SortEnumType
 }
 
+input eventLocationDtoInput {
+  latitude: Float!
+  longitude: Float!
+}
+
+input EventLocationFilterInput {
+  and: [EventLocationFilterInput!]
+  or: [EventLocationFilterInput!]
+  id: UuidOperationFilterInput
+  latitude: FloatOperationFilterInput
+  longitude: FloatOperationFilterInput
+}
+
+input EventLocationInput {
+  id: UUID!
+  latitude: Float!
+  longitude: Float!
+}
+
+input EventLocationSortInput {
+  id: SortEnumType
+  latitude: SortEnumType
+  longitude: SortEnumType
+}
+
+input ExternalGuestDetailsFilterInput {
+  and: [ExternalGuestDetailsFilterInput!]
+  or: [ExternalGuestDetailsFilterInput!]
+  name: StringOperationFilterInput
+  email: StringOperationFilterInput
+  phoneNumber: StringOperationFilterInput
+}
+
+input ExternalGuestDetailsSortInput {
+  name: SortEnumType
+  email: SortEnumType
+  phoneNumber: SortEnumType
+}
+
+input fetchByIdInput {
+  id: UUID!
+}
+
+input fetchIdInput {
+  id: UUID!
+}
+
+input FloatOperationFilterInput {
+  eq: Float
+  neq: Float
+  in: [Float]
+  nin: [Float]
+  gt: Float
+  ngt: Float
+  gte: Float
+  ngte: Float
+  lt: Float
+  nlt: Float
+  lte: Float
+  nlte: Float
+}
+
 input GuestContextFilterInput {
   and: [GuestContextFilterInput!]
   or: [GuestContextFilterInput!]
@@ -299,79 +804,53 @@ input GuestContextSortInput {
   isSystemUser: SortEnumType
 }
 
-"""A connection to a list of items."""
-type EventsConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [EventsEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [EventContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input guestDataInput {
+  email: String!
+  phoneNumber: String
 }
 
-"""A connection to a list of items."""
-type MyEventsConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [MyEventsEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [EventContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input guestListInput {
+  eventId: UUID!
 }
 
-"""A connection to a list of items."""
-type InvitedEventsConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [InvitedEventsEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [EventContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input IntOperationFilterInput {
+  eq: Int
+  neq: Int
+  in: [Int]
+  nin: [Int]
+  gt: Int
+  ngt: Int
+  gte: Int
+  ngte: Int
+  lt: Int
+  nlt: Int
+  lte: Int
+  nlte: Int
 }
 
-"""A connection to a list of items."""
-type GuestListConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [GuestListEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [GuestContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input InviteGuestInput {
+  eventId: UUID!
+  guestListIds: [UUID!]!
+  guestsData: [guestDataInput!]
 }
 
-"""A connection to a list of items."""
-type EventsNearMeConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
+input KeyValuePairOfStringAndStringInput {
+  key: String!
+  value: String!
+}
 
-  """A list of edges."""
-  edges: [EventsNearMeEdge!]
+input ListDateTimeOperationFilterInput {
+  all: DateTimeOperationFilterInput
+  none: DateTimeOperationFilterInput
+  some: DateTimeOperationFilterInput
+  any: Boolean
+}
 
-  """A flattened list of the nodes."""
-  nodes: [EventContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input ListFilterInputTypeOfGuestContextFilterInput {
+  all: GuestContextFilterInput
+  none: GuestContextFilterInput
+  some: GuestContextFilterInput
+  any: Boolean
 }
 
 input NotificationContextFilterInput {
@@ -392,19 +871,18 @@ input NotificationContextSortInput {
   creatorId: SortEnumType
 }
 
-"""A connection to a list of items."""
-type FetchNotificationsConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
+input PrivacyOperationFilterInput {
+  eq: Privacy
+  neq: Privacy
+  in: [Privacy!]
+  nin: [Privacy!]
+}
 
-  """A list of edges."""
-  edges: [FetchNotificationsEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [NotificationContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input RegisterInput {
+  keycloakSub: String!
+  email: String!
+  firstName: String!
+  lastName: String!
 }
 
 input ReminderContextFilterInput {
@@ -432,34 +910,88 @@ input ReminderContextSortInput {
   updatedAt: SortEnumType
 }
 
-"""A connection to a list of items."""
-type RemindersConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [RemindersEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [ReminderContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input RemoveGuestsInput {
+  eventId: UUID!
+  guestId: UUID!
 }
 
-"""A connection to a list of items."""
-type MyRemindersConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
+input RoleOperationFilterInput {
+  eq: Role
+  neq: Role
+  in: [Role!]
+  nin: [Role!]
+}
 
-  """A list of edges."""
-  edges: [MyRemindersEdge!]
+input SendUpdateInput {
+  eventId: UUID!
+  templateName: String!
+  message: String!
+}
 
-  """A flattened list of the nodes."""
-  nodes: [ReminderContext!]
+input StatusOperationFilterInput {
+  eq: Status
+  neq: Status
+  in: [Status!]
+  nin: [Status!]
+}
 
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
+input StringOperationFilterInput {
+  and: [StringOperationFilterInput!]
+  or: [StringOperationFilterInput!]
+  eq: String
+  neq: String
+  contains: String
+  ncontains: String
+  in: [String]
+  nin: [String]
+  startsWith: String
+  nstartsWith: String
+  endsWith: String
+  nendsWith: String
+}
+
+input UnInviteGuestsInput {
+  eventId: UUID!
+  guestListIds: [UUID!]!
+  guestsData: [guestDataInput!]
+}
+
+input UpdateEventInput {
+  eventId: UUID!
+  name: String
+  description: String
+  startDate: DateTime
+  endDate: DateTime
+  category: Category!
+  imageUrl: String
+  locationName: String
+  eventLocation: EventLocationInput
+  privacy: Privacy
+}
+
+input UpdateNameInput {
+  newName: String!
+}
+
+input UpdateProfileInput {
+  firstName: String
+  lastName: String
+  phoneNumber: String
+  profilePictureUrl: String
+}
+
+input updateReminderInput {
+  eventId: UUID!
+  title: String
+  description: String
+  alertTimes: [DateTime!]!
+}
+
+input UpdateTemplateInput {
+  templateId: UUID!
+  name: String
+  content: String
+  contract: [KeyValuePairOfStringAndStringInput!]!
 }
 
 input UserContextFilterInput {
@@ -490,21 +1022,6 @@ input UserContextSortInput {
   updated_at: SortEnumType
 }
 
-"""A connection to a list of items."""
-type FetchUsersConnection {
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """A list of edges."""
-  edges: [FetchUsersEdge!]
-
-  """A flattened list of the nodes."""
-  nodes: [UserContext!]
-
-  """Identifies the total count of items in the connection."""
-  totalCount: Int!
-}
-
 input UuidOperationFilterInput {
   eq: UUID
   neq: UUID
@@ -520,503 +1037,6 @@ input UuidOperationFilterInput {
   nlte: UUID
 }
 
-input ListFilterInputTypeOfGuestContextFilterInput {
-  all: GuestContextFilterInput
-  none: GuestContextFilterInput
-  some: GuestContextFilterInput
-  any: Boolean
-}
-
-input StringOperationFilterInput {
-  and: [StringOperationFilterInput!]
-  or: [StringOperationFilterInput!]
-  eq: String
-  neq: String
-  contains: String
-  ncontains: String
-  in: [String]
-  nin: [String]
-  startsWith: String
-  nstartsWith: String
-  endsWith: String
-  nendsWith: String
-}
-
-input DateTimeOperationFilterInput {
-  eq: DateTime
-  neq: DateTime
-  in: [DateTime]
-  nin: [DateTime]
-  gt: DateTime
-  ngt: DateTime
-  gte: DateTime
-  ngte: DateTime
-  lt: DateTime
-  nlt: DateTime
-  lte: DateTime
-  nlte: DateTime
-}
-
-input IntOperationFilterInput {
-  eq: Int
-  neq: Int
-  in: [Int]
-  nin: [Int]
-  gt: Int
-  ngt: Int
-  gte: Int
-  ngte: Int
-  lt: Int
-  nlt: Int
-  lte: Int
-  nlte: Int
-}
-
-input EventLocationFilterInput {
-  and: [EventLocationFilterInput!]
-  or: [EventLocationFilterInput!]
-  id: UuidOperationFilterInput
-  latitude: FloatOperationFilterInput
-  longitude: FloatOperationFilterInput
-}
-
-input CategoryOperationFilterInput {
-  eq: Category
-  neq: Category
-  in: [Category!]
-  nin: [Category!]
-}
-
-input PrivacyOperationFilterInput {
-  eq: Privacy
-  neq: Privacy
-  in: [Privacy!]
-  nin: [Privacy!]
-}
-
-enum SortEnumType {
-  ASC
-  DESC
-}
-
-input EventLocationSortInput {
-  id: SortEnumType
-  latitude: SortEnumType
-  longitude: SortEnumType
-}
-
-input ExternalGuestDetailsFilterInput {
-  and: [ExternalGuestDetailsFilterInput!]
-  or: [ExternalGuestDetailsFilterInput!]
-  name: StringOperationFilterInput
-  email: StringOperationFilterInput
-  phoneNumber: StringOperationFilterInput
-}
-
-input StatusOperationFilterInput {
-  eq: Status
-  neq: Status
-  in: [Status!]
-  nin: [Status!]
-}
-
-input BooleanOperationFilterInput {
-  eq: Boolean
-  neq: Boolean
-}
-
-input ExternalGuestDetailsSortInput {
-  name: SortEnumType
-  email: SortEnumType
-  phoneNumber: SortEnumType
-}
-
-"""Information about pagination in a connection."""
-type PageInfo {
-  """
-  Indicates whether more edges exist following the set defined by the clients arguments.
-  """
-  hasNextPage: Boolean!
-
-  """
-  Indicates whether more edges exist prior the set defined by the clients arguments.
-  """
-  hasPreviousPage: Boolean!
-
-  """When paginating backwards, the cursor to continue."""
-  startCursor: String
-
-  """When paginating forwards, the cursor to continue."""
-  endCursor: String
-}
-
-"""An edge in a connection."""
-type EventsEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: EventContext!
-}
-
-"""An edge in a connection."""
-type MyEventsEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: EventContext!
-}
-
-"""An edge in a connection."""
-type InvitedEventsEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: EventContext!
-}
-
-"""An edge in a connection."""
-type GuestListEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: GuestContext!
-}
-
-"""An edge in a connection."""
-type EventsNearMeEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: EventContext!
-}
-
-"""An edge in a connection."""
-type FetchNotificationsEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: NotificationContext!
-}
-
-input ListDateTimeOperationFilterInput {
-  all: DateTimeOperationFilterInput
-  none: DateTimeOperationFilterInput
-  some: DateTimeOperationFilterInput
-  any: Boolean
-}
-
-"""An edge in a connection."""
-type RemindersEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: ReminderContext!
-}
-
-"""An edge in a connection."""
-type MyRemindersEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: ReminderContext!
-}
-
-input RoleOperationFilterInput {
-  eq: Role
-  neq: Role
-  in: [Role!]
-  nin: [Role!]
-}
-
-"""An edge in a connection."""
-type FetchUsersEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of the edge."""
-  node: UserContext!
-}
-
-"""
-The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562.
-"""
-scalar UUID
-
-"""
-The `DateTime` scalar type represents a date and time with time zone offset information.
-"""
-scalar DateTime
-
-input FloatOperationFilterInput {
-  eq: Float
-  neq: Float
-  in: [Float]
-  nin: [Float]
-  gt: Float
-  ngt: Float
-  gte: Float
-  ngte: Float
-  lt: Float
-  nlt: Float
-  lte: Float
-  nlte: Float
-}
-
-input AcceptGuestEventInput {
-  name: String!
-  token: String!
-}
-
-input AcceptEventInput {
-  eventId: UUID!
-}
-
-type CallResultOfString {
-  success: Boolean!
-  message: String
-  result: String
-  code: Int!
-}
-
-input DeleteEventInput {
-  eventId: UUID!
-}
-
-input InviteGuestInput {
-  eventId: UUID!
-  guestListIds: [UUID!]!
-  guestsData: [guestDataInput!]
-}
-
-input RemoveGuestsInput {
-  eventId: UUID!
-  guestId: UUID!
-}
-
-input UnInviteGuestsInput {
-  eventId: UUID!
-  guestListIds: [UUID!]!
-  guestsData: [guestDataInput!]
-}
-
-input UpdateEventInput {
-  eventId: UUID!
-  name: String
-  description: String
-  startDate: DateTime
-  endDate: DateTime
-  category: Category!
-  imageUrl: String
-  locationName: String
-  eventLocation: EventLocationInput
-  privacy: Privacy
-}
-
-input CreateEventInput {
-  name: String!
-  description: String!
-  startDate: DateTime!
-  endDate: DateTime!
-  imageUrl: String!
-  location: String!
-  guestsData: [guestDataInput!]
-  guestIds: [UUID!]
-  category: Category!
-  eventLocation: eventLocationDtoInput
-  privacy: Privacy!
-}
-
-type CallResult {
-  success: Boolean!
-  message: String
-  code: Int!
-}
-
-input SendUpdateInput {
-  eventId: UUID!
-  templateName: String!
-  message: String!
-}
-
-input createReminderInput {
-  eventId: UUID!
-  title: String!
-  description: String!
-  alertTimes: [DateTime!]!
-}
-
-input updateReminderInput {
-  eventId: UUID!
-  title: String
-  description: String
-  alertTimes: [DateTime!]!
-}
-
-input deleteReminderInput {
-  reminderId: UUID!
-}
-
-input UpdateNameInput {
-  newName: String!
-}
-
-input AddTemplateInput {
-  name: String!
-  content: String!
-  contract: [KeyValuePairOfStringAndStringInput!]!
-}
-
-input UpdateTemplateInput {
-  templateId: UUID!
-  name: String
-  content: String
-  contract: [KeyValuePairOfStringAndStringInput!]!
-}
-
-input DeleteTemplateInput {
-  templateId: UUID!
-}
-
-input RegisterInput {
-  keycloakSub: String!
-  email: String!
-  firstName: String!
-  lastName: String!
-}
-
-input UpdateProfileInput {
-  firstName: String
-  lastName: String
-  phoneNumber: String
-  profilePictureUrl: String
-}
-
-input DeleteUserInput {
-  userId: UUID!
-}
-
-type CallResultOfEventContext {
-  success: Boolean!
-  message: String
-  result: EventContext
-  code: Int!
-}
-
-input fetchByIdInput {
-  id: UUID!
-}
-
-input guestListInput {
-  eventId: UUID!
-}
-
-input currentLocationInput {
-  location: EventLocationInput!
-}
-
-type UserNotification {
-  id: UUID!
-  recipientId: UUID!
-  recipient: UserContext!
-  notificationId: UUID!
-  notification: NotificationContext!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-}
-
-type CallResultOfReminderContext {
-  success: Boolean!
-  message: String
-  result: ReminderContext
-  code: Int!
-}
-
-input fetchIdInput {
-  id: UUID!
-}
-
-type TemplateContext {
-  id: UUID!
-  name: String!
-  template: String!
-  creator: UserContext!
-  creatorId: UUID!
-  contract: [KeyValuePairOfStringAndString!]!
-}
-
-type UserContext {
-  id: UUID!
-  keycloakSub: String!
-  firstname: String!
-  lastname: String!
-  email: String!
-  role: Role!
-  phoneNumber: String
-  profilePictureUrl: String
-  created_at: DateTime!
-  updated_at: DateTime!
-}
-
-type EventContext {
-  id: UUID!
-  creator: UserContext!
-  creatorId: UUID!
-  guests: [GuestContext!]!
-  eventName: String!
-  eventDescription: String!
-  eventStartDate: DateTime!
-  eventEndDate: DateTime!
-  capacity: Int!
-  eventLocation: EventLocation
-  eventLocationId: UUID
-  locationName: String!
-  pictureUrl: String!
-  calendarUrl: String!
-  category: Category!
-  privacy: Privacy!
-}
-
-type GuestContext {
-  id: UUID!
-  user: UserContext
-  userid: UUID
-  eventContextId: UUID!
-  eventContext: EventContext!
-  guestDetails: ExternalGuestDetails
-  status: Status!
-  invitedAt: DateTime!
-  respondedAt: DateTime!
-  isSystemUser: Boolean!
-}
-
-type NotificationContext {
-  id: UUID!
-  title: String!
-  message: String!
-  creator: UserContext!
-  creatorId: UUID!
-}
-
-type ReminderContext {
-  id: UUID!
-  eventContext: EventContext!
-  eventContextId: UUID!
-  title: String!
-  description: String!
-  createdAt: DateTime!
-  alertTime: [DateTime!]!
-  isCompleted: Boolean!
-  updatedAt: DateTime!
-}
-
 enum Category {
   ENTERTAINMENT
   MEETING
@@ -1029,6 +1049,16 @@ enum Privacy {
   PRIVATE
 }
 
+enum Role {
+  ADMIN
+  USER
+}
+
+enum SortEnumType {
+  ASC
+  DESC
+}
+
 enum Status {
   PENDING
   ACCEPTED
@@ -1036,45 +1066,15 @@ enum Status {
   CANCELLED
 }
 
-enum Role {
-  ADMIN
-  USER
-}
+"""
+The `DateTime` scalar type represents a date and time with time zone offset information.
+"""
+scalar DateTime @specifiedBy(url: "https://scalars.graphql.org/chillicream/date-time.html")
 
-type ExternalGuestDetails {
-  name: String
-  email: String
-  phoneNumber: String
-}
+"""The `Upload` scalar type represents a file upload."""
+scalar Upload
 
-type EventLocation {
-  id: UUID!
-  latitude: Float!
-  longitude: Float!
-}
-
-type KeyValuePairOfStringAndString {
-  key: String!
-  value: String!
-}
-
-input KeyValuePairOfStringAndStringInput {
-  key: String!
-  value: String!
-}
-
-input eventLocationDtoInput {
-  latitude: Float!
-  longitude: Float!
-}
-
-input EventLocationInput {
-  id: UUID!
-  latitude: Float!
-  longitude: Float!
-}
-
-input guestDataInput {
-  email: String!
-  phoneNumber: String
-}
+"""
+The `UUID` scalar type represents a Universally Unique Identifier (UUID) as defined by RFC 9562.
+"""
+scalar UUID @specifiedBy(url: "https://scalars.graphql.org/chillicream/uuid.html")
